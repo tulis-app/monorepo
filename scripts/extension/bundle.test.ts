@@ -68,6 +68,19 @@ const FORBIDDEN_IN_STYLES: readonly RegExp[] = [
   /image-set\(/i,
 ];
 
+// Members of `process` that load native code or built-ins with no import.
+// built-code.test.ts finds them on `process` itself; this also finds them on a
+// copy of it.
+const HIDDEN_LOADERS: readonly RegExp[] = [
+  /\bdlopen\b/,
+  /\b_linkedBinding\b/,
+  /\.\s*binding\s*\(/,
+];
+
+/** The built-ins that start programs or run text as code. */
+const RUNS_CODE =
+  /^(?:node:)?(?:child_process|cluster|inspector|module|repl|vm|worker_threads)(?:\/|$)/;
+
 function matching(patterns: readonly RegExp[], text: string): string[] {
   return patterns.filter((p) => p.test(text)).map((p) => p.source);
 }
@@ -90,6 +103,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await rm(temp, { recursive: true, force: true });
 });
+
+function everyBuild(): Metafile[] {
+  const { extension, engine, panel, report } = result;
+  return [extension, engine, panel, report];
+}
 
 /** The built files of one build, as absolute paths. */
 function outputsOf(metafile: Metafile) {
@@ -269,8 +287,7 @@ describe("the built files", () => {
 
   it("neither import nor bundle a network module", () => {
     const found: string[] = [];
-    const { extension, engine, panel } = result;
-    for (const metafile of [extension, engine, panel]) {
+    for (const metafile of everyBuild()) {
       const imports = [
         ...Object.values(metafile.inputs),
         ...Object.values(metafile.outputs),
@@ -284,6 +301,43 @@ describe("the built files", () => {
       }
     }
     expect(found).toEqual([]);
+  });
+
+  it("load nothing through a copy of process", async () => {
+    const scripts = everyBuild()
+      .flatMap(outputsOf)
+      .map(({ path }) => path)
+      .filter((path) => path.endsWith(".js"));
+    expect(scripts.length).toBeGreaterThan(ENGINE_ENTRIES.length);
+    for (const path of scripts) {
+      const text = await readFile(path, "utf8");
+      expect(matching(HIDDEN_LOADERS, text), path).toEqual([]);
+    }
+  });
+
+  // Dependencies are packed too. built-code.test.ts reads what the packed code
+  // does; this names each file, workers included.
+  it("start programs or run text as code only in these files", () => {
+    const found = everyBuild().flatMap((metafile) =>
+      Object.entries(metafile.inputs).flatMap(([input, { imports }]) =>
+        imports
+          .filter(({ path }) => RUNS_CODE.test(path))
+          .map(({ path }) => `${input} ${path}`),
+      ),
+    );
+    expect([...new Set(found)].sort()).toEqual([
+      "packages/pena/src/discovery/spelling-counter.ts node:worker_threads",
+      "packages/pena/src/discovery/spelling-worker.ts node:worker_threads",
+      "packages/pena/src/git/find-git.ts node:child_process",
+      "packages/pena/src/git/git-runner.ts node:child_process",
+      "packages/pena/src/indexer/analysis-worker.ts node:worker_threads",
+      "packages/pena/src/indexer/doc-analyser.ts node:worker_threads",
+      "packages/pena/src/prepare/doc-preparer.ts node:worker_threads",
+      "packages/pena/src/prepare/prepare-worker.ts node:worker_threads",
+      "packages/pena/src/prepare/time-limit.ts node:vm",
+      "packages/vscode/src/extension.ts node:worker_threads",
+      "packages/vscode/src/worker/editor-worker.ts node:worker_threads",
+    ]);
   });
 });
 

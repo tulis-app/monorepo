@@ -1,6 +1,4 @@
 // Checks the text of one page for the editor. Runs in the worker.
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
 import {
   checkSessionPage,
   checkStatsEvent,
@@ -30,7 +28,7 @@ import {
   type PageFlag,
   type WorkerSetup,
 } from "./messages.js";
-import { failed, failureIn, openFolder } from "./open-folder.js";
+import { failed, failureIn, openFolder, pathToOpen } from "./open-folder.js";
 
 type PageToRead = Pick<
   CheckRequest,
@@ -51,16 +49,6 @@ interface Answer {
 
 function notChecked(reason: NotCheckedReason): Answer {
   return { outcome: { kind: "not-checked", reason } };
-}
-
-/** The path of the repo's config file, or undefined when it has none. */
-async function settingsFile(root: string): Promise<string | undefined> {
-  const path = join(root, ".tulis", "config.yaml");
-  try {
-    return (await stat(path)).isFile() ? path : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Holds no text from the page: an MDX error message can quote it. */
@@ -197,7 +185,10 @@ async function checkOnce(
       const { reason } = result;
       return notChecked(
         reason.kind === "not-in-docs-set"
-          ? { kind: reason.kind, settings: await settingsFile(repo.root) }
+          ? {
+              kind: reason.kind,
+              settings: await pathToOpen(repo.root, [".tulis", "config.yaml"]),
+            }
           : toReason(reason),
       );
     }

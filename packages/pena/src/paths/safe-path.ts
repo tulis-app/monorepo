@@ -1,4 +1,4 @@
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 
 /** A path below a root, one name per element. */
@@ -149,4 +149,21 @@ export async function resolveForRead(
     }
   }
   return current;
+}
+
+/**
+ * True only when root/path, links followed, is a regular file inside the root.
+ * Never rejects: any problem means false.
+ */
+export async function isFileInside(
+  root: string,
+  path: RelativePath,
+): Promise<boolean> {
+  try {
+    const realRoot = await resolveRealRoot(root);
+    const real = await resolveForRead(realRoot, path, { allowLinks: true });
+    return real !== undefined && (await stat(real)).isFile();
+  } catch {
+    return false;
+  }
 }

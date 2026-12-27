@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -93,6 +100,68 @@ describe("failureIn", () => {
       problem: "no-prod-branch",
       branch: "main",
     });
+  });
+});
+
+describe("the path of a team file that can't be used", () => {
+  const BROKEN = "version: [\n";
+  const config = join(".tulis", "config.yaml");
+
+  async function failureOf(folder: string): Promise<object> {
+    const error: unknown = await openFolder(setup, folder).catch(
+      (thrown: unknown) => thrown,
+    );
+    expect(error).toBeInstanceOf(TeamFileUseError);
+    return failureFor(error);
+  }
+
+  // Windows needs a special right to make a link to a file.
+  it.skipIf(process.platform === "win32")(
+    "is not sent for a link to a file outside the repo",
+    async () => {
+      const repo = await repoWithDocs();
+      const secret = join(dirname(repo.dir), "secret.yaml");
+      writeFileSync(secret, BROKEN);
+      mkdirSync(join(repo.dir, ".tulis"));
+      symlinkSync(secret, join(repo.dir, config));
+      expect(readFileSync(join(repo.dir, config), "utf8")).toBe(BROKEN);
+      const failure = await failureOf(repo.dir);
+      expect(failure).toMatchObject({ problem: "team-file" });
+      expect(failure).not.toHaveProperty("path");
+    },
+  );
+
+  it("is not sent through a link to a folder outside the repo", async () => {
+    const repo = await repoWithDocs();
+    const outside = join(dirname(repo.dir), "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "config.yaml"), BROKEN);
+    symlinkSync(outside, join(repo.dir, ".tulis"), "junction");
+    expect(readFileSync(join(repo.dir, config), "utf8")).toBe(BROKEN);
+    const failure = await failureOf(repo.dir);
+    expect(failure).toMatchObject({ problem: "team-file" });
+    expect(failure).not.toHaveProperty("path");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "is sent for a link that stays inside the repo",
+    async () => {
+      const repo = await repoWithDocs();
+      repo.writeFile("shared.yaml", BROKEN);
+      mkdirSync(join(repo.dir, ".tulis"));
+      symlinkSync(join(repo.dir, "shared.yaml"), join(repo.dir, config));
+      expect(await failureOf(repo.dir)).toMatchObject({
+        path: join(resolve(repo.dir), config),
+      });
+    },
+  );
+
+  it("is not sent for a folder where the file should be", async () => {
+    const repo = await repoWithDocs();
+    mkdirSync(join(repo.dir, config), { recursive: true });
+    const failure = await failureOf(repo.dir);
+    expect(failure).toMatchObject({ problem: "team-file" });
+    expect(failure).not.toHaveProperty("path");
   });
 });
 

@@ -9,6 +9,7 @@ import {
   createGitRunner,
   findGit,
   findRepoRoot,
+  isFileInside,
   listBranches,
   loadTeamSetup,
   unmatchedDisabledMessage,
@@ -60,8 +61,19 @@ function classNameOf(error: unknown): string | undefined {
   }
 }
 
-/** The repo each team file error came from, to say where the file is. */
-const errorRoots = new WeakMap<TeamFileUseError, string>();
+/**
+ * The path of a file in the repo, for a button that opens it. Undefined unless
+ * the file, links followed, is a regular file inside the repo. Never rejects.
+ */
+export async function pathToOpen(
+  root: string,
+  file: readonly string[],
+): Promise<string | undefined> {
+  return (await isFileInside(root, file)) ? join(root, ...file) : undefined;
+}
+
+/** Where the file of each team file error is, when a button may open it. */
+const errorPaths = new WeakMap<TeamFileUseError, string>();
 
 function teamFileFailure(error: TeamFileUseError): Failed {
   const { file } = error;
@@ -69,11 +81,11 @@ function teamFileFailure(error: TeamFileUseError): Failed {
     return failed("team-file");
   }
   const line = error.issues[0]?.line;
-  const root = errorRoots.get(error);
+  const path = errorPaths.get(error);
   return {
     ...failed("team-file"),
     file,
-    ...(root === undefined ? {} : { path: join(root, ...file.split("/")) }),
+    ...(path === undefined ? {} : { path }),
     ...(isLine(line) ? { line } : {}),
   };
 }
@@ -193,7 +205,10 @@ export async function openFolder(
     setupFiles = await loadTeamSetup(root);
   } catch (error) {
     if (error instanceof TeamFileUseError) {
-      errorRoots.set(error, root);
+      const path = await pathToOpen(root, error.file.split("/"));
+      if (path !== undefined) {
+        errorPaths.set(error, path);
+      }
     }
     throw error;
   }

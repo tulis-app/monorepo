@@ -1326,6 +1326,8 @@ export const CLICK_CHECKS = [
   "Clicking the flag goes to its line",
   "Clicking Apply puts the fix in",
   "The undo key takes the fix back",
+  "The lightbulb offers the fix",
+  "Choosing it puts the fix in",
 ] as const;
 
 /** One row for every expected check: anything not reported has failed. */
@@ -1346,6 +1348,8 @@ export const CLICK_TEXT =
   "# Set up the new page\n\n## Before you begin\n\nCheck your e-mail first.\n\n1. Open the menu.\n2. Click the button.\n";
 export const CLICK_WORD = "e-mail";
 export const CLICK_FIXED_TEXT = CLICK_TEXT.replace(CLICK_WORD, "email");
+/** How the lightbulb's menu row for the fix starts. */
+export const CLICK_OFFER = 'Tulis: change to "email"';
 /** Where the word is, counted from 0 as VS Code does. */
 export const CLICK_LINE = 4;
 
@@ -1535,4 +1539,14 @@ export function judgeUndone({
       : [`The page reads ${JSON.stringify(text)}.`]),
     ...highlightProblems(drawn),
   ]);
+}
+
+/** `rows` holds the words of each menu row; undefined with no menu. */
+export function judgeOffered(rows: readonly string[] | undefined): Judgement {
+  if (rows === undefined) return judged(["The lightbulb's menu did not open."]);
+  return judged(
+    rows.some((row) => row.startsWith(CLICK_OFFER))
+      ? []
+      : [`No row starts with ${CLICK_OFFER}: ${JSON.stringify(rows)}.`],
+  );
 }

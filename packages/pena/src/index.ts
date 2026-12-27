@@ -36,6 +36,7 @@ export type {
   GitFailure,
   GitConfigQuery,
 } from "./git/git-runner.js";
+export { isFileInside } from "./paths/safe-path.js";
 export { findRepoRoot } from "./git/repo-root.js";
 export type { RepoRootResult } from "./git/repo-root.js";
 export {

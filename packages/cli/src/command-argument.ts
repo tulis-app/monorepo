@@ -5,7 +5,7 @@
 import { toSafeText } from "@tulis/pena";
 
 /** A value that can be typed in a shell command without quotes. */
-const PLAIN_ARGUMENT = /^[A-Za-z0-9._/\\-]*$/;
+const PLAIN_ARGUMENT = /^[A-Za-z0-9._/-]*$/;
 /**
  * A value that stays plain text inside double quotes in sh, bash, zsh,
  * PowerShell and cmd. An allow list, so a character nobody thought of is out.
@@ -22,8 +22,13 @@ const ARGUMENT_OPTIONS = { maxLength: 300 };
  */
 export function commandArgument(value: string, placeholder: string): string {
   // A value that is changed to print it would not work in a command. A last
-  // backslash would take the closing quote or the next space with it.
-  if (toSafeText(value, ARGUMENT_OPTIONS) !== value || value.endsWith("\\")) {
+  // backslash would take the closing quote or the next space with it, and a
+  // shell reads two in a row as one, even in double quotes.
+  if (
+    toSafeText(value, ARGUMENT_OPTIONS) !== value ||
+    value.endsWith("\\") ||
+    value.includes("\\\\")
+  ) {
     return placeholder;
   }
   if (PLAIN_ARGUMENT.test(value)) return value;
