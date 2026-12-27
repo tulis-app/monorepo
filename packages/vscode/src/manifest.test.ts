@@ -36,7 +36,7 @@ describe("the manifest", () => {
       description: "See where a page drifts from your docs' house style.",
       version: "0.0.0",
       private: true,
-      license: "MIT",
+      license: "FSL-1.1-MIT",
       type: "module",
       main: "./dist/bundle/extension.js",
       categories: ["Linters"],

@@ -71,4 +71,10 @@ Supports Markdown and MDX docs in English.
 
 ## Licence
 
-[MIT](LICENSE)
+The code and the word list are under the [Functional Source License](LICENSE) (FSL-1.1-MIT).
+
+- **You can** read, use, change and share Tulis for free, including inside your company and in paid work for clients.
+- **You can't** sell it, or a changed copy of it, as a product or service that competes with Tulis.
+- **After two years,** each version becomes available under the MIT licence.
+
+This is a summary; the [licence text](LICENSE) is what counts. Everything up to commit `7cffa80` was published under MIT and stays available under MIT.
