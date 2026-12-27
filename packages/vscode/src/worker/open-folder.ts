@@ -42,6 +42,9 @@ export type Failed = Extract<IndexOutcome, { kind: "failed" }>;
 /** The open folder was moved or deleted, or is not a folder. */
 class FolderGoneError extends Error {}
 
+/** Git will not use the repo, because another user owns its folder. */
+export class RepoRefusedError extends Error {}
+
 export function failed(problem: FolderProblem, errorName?: string): Failed {
   return { kind: "failed", problem, errorName };
 }
@@ -79,6 +82,9 @@ function teamFileFailure(error: TeamFileUseError): Failed {
 export function failureFor(error: unknown): Failed {
   if (error instanceof FolderGoneError) {
     return failed("folder-gone");
+  }
+  if (error instanceof RepoRefusedError) {
+    return failed("repo-refused");
   }
   if (error instanceof GitSetupError) {
     return failed("no-git");
@@ -161,6 +167,9 @@ export async function findRepo(
   const found = await findRepoRoot(createGitRunner(git, folder));
   if (found.kind === "not-a-repo") {
     return undefined;
+  }
+  if (found.kind === "refused") {
+    throw new RepoRefusedError();
   }
   const { root } = found;
   return { root, runner: createGitRunner(git, root) };

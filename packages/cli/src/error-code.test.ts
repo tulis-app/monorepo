@@ -12,7 +12,11 @@ import { describe, expect, it } from "vitest";
 import { CheckFileError } from "./commands/check-result.js";
 import { DiscoverReviewFileError } from "./commands/discover-errors.js";
 import { errorCode, type ErrorCode } from "./error-code.js";
-import { MissingFolderError, NotGitRepoError } from "./error-message.js";
+import {
+  MissingFolderError,
+  NotGitRepoError,
+  RepoRefusedError,
+} from "./error-message.js";
 
 describe("errorCode", () => {
   it.each<[ErrorCode, unknown]>([
@@ -21,6 +25,7 @@ describe("errorCode", () => {
     ["review-file-problem", new DiscoverReviewFileError("r.yaml", "No.")],
     ["folder-not-usable", new MissingFolderError()],
     ["not-a-git-repo", new NotGitRepoError(undefined)],
+    ["repo-refused", new RepoRefusedError("/docs")],
     ["no-prod-branch", new NoProdRefError("main", ["refs/heads/main"])],
     ["unclear-prod-branch", new UnclearProdBranchError()],
     ["git-not-usable", new GitSetupError("not-found", "No git.")],

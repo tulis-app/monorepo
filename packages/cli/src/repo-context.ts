@@ -12,7 +12,11 @@ import {
   type VariantGroup,
 } from "@tulis/pena";
 import type { CliIo } from "./cli-io.js";
-import { MissingFolderError, NotGitRepoError } from "./error-message.js";
+import {
+  MissingFolderError,
+  NotGitRepoError,
+  RepoRefusedError,
+} from "./error-message.js";
 import {
   unmatchedDisabledMessage,
   unusedPreferenceMessage,
@@ -62,6 +66,9 @@ export async function findRepo(
   const found = await findRepoRoot(createGitRunner(git, folder, io.env));
   if (found.kind === "not-a-repo") {
     throw new NotGitRepoError(found.gitMessage);
+  }
+  if (found.kind === "refused") {
+    throw new RepoRefusedError(found.folder);
   }
   const { root } = found;
   return { root, runner: createGitRunner(git, root, io.env) };

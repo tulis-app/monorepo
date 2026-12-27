@@ -22,6 +22,7 @@ describe("summariseTimings", () => {
       runs: 3,
       minMs: 1,
       medianMs: 3,
+      p95Ms: 5,
       maxMs: 5,
     });
   });
@@ -31,6 +32,7 @@ describe("summariseTimings", () => {
       runs: 4,
       minMs: 1,
       medianMs: 3,
+      p95Ms: 10,
       maxMs: 10,
     });
   });
@@ -40,8 +42,20 @@ describe("summariseTimings", () => {
       runs: 1,
       minMs: 7,
       medianMs: 7,
+      p95Ms: 7,
       maxMs: 7,
     });
+  });
+
+  it.each([
+    [1, 1],
+    [2, 2],
+    [20, 19],
+    [60, 57],
+  ])("takes the p95 of %i samples by nearest rank", (count, expected) => {
+    // 1 to count, out of order.
+    const samples = Array.from({ length: count }, (_, i) => count - i);
+    expect(summariseTimings(samples).p95Ms).toBe(expected);
   });
 
   it("does not mutate the input", () => {
@@ -80,6 +94,7 @@ describe("runMeasurement", () => {
       runs: 3,
       minMs: 10,
       medianMs: 10,
+      p95Ms: 10,
       maxMs: 10,
     });
   });
@@ -127,6 +142,58 @@ describe("runMeasurement", () => {
     await expect(runMeasurement(measurement(overrides))).rejects.toThrow(
       message,
     );
+  });
+
+  it("reads the size once, after the last run and before teardown", async () => {
+    const events: string[] = [];
+    const result = await runMeasurement(
+      measurement({
+        iterations: 2,
+        target: { of: "size", limit: 10 },
+        run: () => {
+          events.push("run");
+        },
+        readSizeBytes: () => {
+          events.push("size");
+          return 7;
+        },
+        teardown: () => {
+          events.push("teardown");
+        },
+      }),
+    );
+    expect(events).toEqual(["run", "run", "size", "teardown"]);
+    expect(result.sizeBytes).toBe(7);
+    expect(result.target).toEqual({ of: "size", limit: 10 });
+  });
+
+  it("runs teardown when reading the size throws", async () => {
+    let tornDown = 0;
+    await expect(
+      runMeasurement(
+        measurement({
+          readSizeBytes: () => {
+            throw new Error("size failed");
+          },
+          teardown: () => {
+            tornDown++;
+          },
+        }),
+      ),
+    ).rejects.toThrow("size failed");
+    expect(tornDown).toBe(1);
+  });
+
+  it("leaves out the size and the target when there are none", async () => {
+    const result = await runMeasurement(measurement());
+    expect(Object.keys(result)).not.toContain("sizeBytes");
+    expect(Object.keys(result)).not.toContain("target");
+  });
+
+  it("rejects a size target with no way to read the size", async () => {
+    await expect(
+      runMeasurement(measurement({ target: { of: "size", limit: 1 } })),
+    ).rejects.toThrow(/readSizeBytes/);
   });
 
   it("works with the real clock and memory reader", async () => {
@@ -213,6 +280,7 @@ describe("runMeasurement", () => {
       runs: 2,
       minMs: 7,
       medianMs: 7,
+      p95Ms: 7,
       maxMs: 7,
     });
   });

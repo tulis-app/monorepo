@@ -133,6 +133,7 @@ describe("parseReply", () => {
   it("accepts every problem", () => {
     for (const problem of [
       "not-a-repo",
+      "repo-refused",
       "folder-gone",
       "no-git",
       "no-prod-branch",

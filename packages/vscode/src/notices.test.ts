@@ -1,11 +1,13 @@
 // A save that fails over a team file, told with a way to open it.
 import { resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDismissals } from "./dismiss-flag.js";
+import { tellFailure } from "./failure-notice.js";
 import { offer } from "./notices.js";
 import { makeFlag } from "./test-support/flags.js";
 import type { PageFlag } from "./worker/messages.js";
 import {
+  executed,
   files,
   informationMessages,
   openPage,
@@ -34,6 +36,39 @@ describe("offer", () => {
     await settle();
     expect(ran).toBe(0);
     expect(informationMessages).toHaveLength(3);
+  });
+});
+
+describe("the notice for a folder git blocks", () => {
+  const MESSAGE =
+    "Not checked: git blocks this folder, because another user owns it.";
+
+  function tellRefused(): void {
+    const log = { show: vi.fn() };
+    tellFailure(
+      MESSAGE,
+      { kind: "failed", problem: "repo-refused", errorName: undefined },
+      { log, chooseBranch: vi.fn() },
+    );
+  }
+
+  it("opens VS Code's list of blocked folders from its button", async () => {
+    state.answer = "Mark as Safe...";
+    tellRefused();
+    await settle();
+    expect(informationMessages).toEqual([
+      { message: MESSAGE, buttons: ["Mark as Safe..."] },
+    ]);
+    expect(executed).toEqual([
+      { id: "git.manageUnsafeRepositories", args: [] },
+    ]);
+  });
+
+  it("runs nothing when the notice is closed", async () => {
+    tellRefused();
+    await settle();
+    expect(informationMessages).toHaveLength(1);
+    expect(executed).toEqual([]);
   });
 });
 

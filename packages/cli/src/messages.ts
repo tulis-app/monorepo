@@ -69,6 +69,17 @@ export function notGitRepoMessage(
   return `${first}\n${style.dim(`git: ${toSafeText(gitSaid, REF_OPTIONS)}`)}`;
 }
 
+/** The command is printed only when the folder can be pasted into it safely. */
+export function repoRefusedMessage(folder: string | undefined): string {
+  const first = "Git blocks this folder, because another user owns it.";
+  const unknown = "<folder>";
+  const typed =
+    folder === undefined ? unknown : commandArgument(folder, unknown);
+  return typed === unknown
+    ? `${first} Run git status to see how to allow it.`
+    : `${first} If you trust it, run:\ngit config --global --add safe.directory ${typed}`;
+}
+
 export function noProdRefMessage(error: NoProdRefError): string {
   const branch = toSafeText(error.branch);
   // git allows names that a shell would run, so the command has its own rule.

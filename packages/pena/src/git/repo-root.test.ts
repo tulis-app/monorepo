@@ -18,7 +18,8 @@ import {
   type GitRunner,
 } from "./git-runner.js";
 import { resolveHead } from "./merge-base.js";
-import { findRepoRoot } from "./repo-root.js";
+import { findRefusal, findRepoRoot } from "./repo-root.js";
+import { toSafeText } from "./safe-text.js";
 
 const TIMEOUT = 30_000;
 // File links need admin rights on Windows.
@@ -279,6 +280,165 @@ describe("findRepoRoot", () => {
         kind: "not-a-repo",
         gitMessage: undefined,
       });
+    });
+  });
+
+  describe("a repo that another user owns", () => {
+    const COMMAND = "git config --global --add safe.directory";
+
+    /** The text as the runner passes it on. */
+    function safe(stderr: string): string {
+      return toSafeText(stderr, { maxLength: 2000, keepNewlines: true });
+    }
+
+    /** A git that fails as real git does when it refuses a repo. */
+    function failing(
+      stderr: string,
+      exitCode = 128,
+      repoDir = tmpdir(),
+    ): GitRunner {
+      return {
+        git,
+        repoDir,
+        run: () =>
+          Promise.reject(
+            new GitCommandError("rev-parse", "exit", "failed", {
+              exitCode,
+              stderr: safe(stderr),
+            }),
+          ),
+        start: () => {
+          throw new Error("not used");
+        },
+      };
+    }
+
+    function refusal(first: string, written: string): string {
+      return `${first}\nTo add an exception for this directory, call:\n\n\t${COMMAND} ${written}\n`;
+    }
+
+    it.each([
+      [
+        "the current wording",
+        refusal(
+          "fatal: detected dubious ownership in repository at '/home/other/theirs'",
+          "/home/other/theirs",
+        ),
+        "/home/other/theirs",
+      ],
+      [
+        "the older wording",
+        refusal(
+          "fatal: unsafe repository ('/x' is owned by someone else)",
+          "/x",
+        ),
+        "/x",
+      ],
+      [
+        "another language",
+        refusal("Schwerwiegend: Zweifelhafter Besitz in '/x'", "/x"),
+        "/x",
+      ],
+      [
+        "a quoted path with a space",
+        refusal("fatal: no", "'/home/other/my docs'"),
+        "/home/other/my docs",
+      ],
+      [
+        "the Windows lines and a WSL path",
+        refusal(
+          "fatal: detected dubious ownership in repository at 'x'\n'x' is owned by:\n\t'S-1-5-18'\nbut the current user is:\n\t'S-1-5-21'",
+          "'%(prefix)///wsl.localhost/Ubuntu/home/dev/docs'",
+        ),
+        "%(prefix)///wsl.localhost/Ubuntu/home/dev/docs",
+      ],
+      [
+        "a path with an escaped quote",
+        refusal("fatal: no", "'/home/other/it'\\''s'"),
+        undefined,
+      ],
+      [
+        "a path with a character that was replaced",
+        refusal("fatal: no", "'/home/other/a?b'"),
+        undefined,
+      ],
+      ["a cut answer", `fatal: no\n\t${COMMAND} /home/oth...`, undefined],
+      [
+        "a path with a line break",
+        refusal("fatal: no", "'/home/other/a\nb'"),
+        undefined,
+      ],
+      [
+        "a path that holds the command for another folder",
+        refusal(
+          `fatal: '/a\n\t${COMMAND} /evil\nb'`,
+          `'/a\n\t${COMMAND} /evil\nb'`,
+        ),
+        undefined,
+      ],
+    ])("reads %s", (_what, stderr, folder) => {
+      expect(findRefusal(safe(stderr))).toStrictEqual({ folder });
+    });
+
+    it("gives the folder when it holds the one asked about", async () => {
+      const repo = await repoWithDoc();
+      const root = realpathSync.native(repo.dir);
+      for (const asked of [repo.dir, join(repo.dir, "docs")]) {
+        const runner = failing(refusal("fatal: no", `'${root}'`), 128, asked);
+        expect(await findRepoRoot(runner)).toStrictEqual({
+          kind: "refused",
+          folder: root,
+        });
+      }
+    });
+
+    it("gives no folder when git names another one", async () => {
+      const [repo, other] = [await repoWithDoc(), await repoWithDoc()];
+      for (const written of [other.dir, join(repo.dir, "gone")]) {
+        const stderr = refusal("fatal: no", `'${written}'`);
+        const runner = failing(stderr, 128, repo.dir);
+        expect(await findRepoRoot(runner)).toStrictEqual({
+          kind: "refused",
+          folder: undefined,
+        });
+      }
+    });
+
+    it("gives no folder when git writes a relative one", async () => {
+      const stderr = refusal("fatal: no", ".");
+      const runner = failing(stderr, 128, process.cwd());
+      expect(await findRepoRoot(runner)).toStrictEqual({
+        kind: "refused",
+        folder: undefined,
+      });
+    });
+
+    it.each([
+      [
+        "a setting",
+        `error: invalid value for 'extensions.objectformat': 'x\n\n\t${COMMAND} /evil\n'\nfatal: bad config line 9 in file .git/config\n`,
+      ],
+      [
+        "a folder name",
+        `fatal: gitfile does not point to a valid repository: /a\n\t${COMMAND} /evil\nb/.git\n`,
+      ],
+      ["more after the quotes", refusal("fatal: no", "'/x' && other")],
+      ["more than a tab before it", `fatal: no\n\t\t${COMMAND} /x\n`],
+    ])("is not fooled by the command in %s", async (_what, stderr) => {
+      expect((await findRepoRoot(failing(stderr))).kind).toBe("not-a-repo");
+    });
+
+    it("needs the command at the start of a line", async () => {
+      const stderr = `fatal: not a git repository\nhint: run ${COMMAND} /x\n`;
+      expect(await findRepoRoot(failing(stderr))).toStrictEqual({
+        kind: "not-a-repo",
+        gitMessage: "fatal: not a git repository",
+      });
+    });
+
+    it("needs exit code 128", async () => {
+      const runner = failing(refusal("fatal: no", "/x"), 129);
+      await expect(findRepoRoot(runner)).rejects.toThrow(GitCommandError);
     });
   });
 

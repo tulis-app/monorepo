@@ -80,6 +80,8 @@ function failedSave({
       return 'Not saved: a file in .tulis needs fixing. Run "tulis index" in a terminal to see what\'s wrong.';
     case "not-a-repo":
       return "Not saved: this folder isn't a git repo.";
+    case "repo-refused":
+      return "Not saved: git blocks this folder, because another user owns it.";
     case "folder-gone":
       return "Not saved: this folder was moved or deleted.";
     case "no-git":

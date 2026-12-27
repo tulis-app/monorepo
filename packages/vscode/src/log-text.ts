@@ -38,6 +38,11 @@ function failure(outcome: Extract<IndexOutcome, { kind: "failed" }>): LogLine {
         level: "info",
         text: "not a git repo, so there are no docs to learn from.",
       };
+    case "repo-refused":
+      return {
+        level: "warn",
+        text: "git blocks this folder, because another user owns it.",
+      };
     case "no-git":
       return {
         level: "warn",

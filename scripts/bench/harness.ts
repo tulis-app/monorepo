@@ -11,15 +11,36 @@ export interface Measurement {
   setup?(): void | Promise<void>;
   /** Untimed. Called before every warmup and every timed run. */
   beforeEach?(): void | Promise<void>;
+  /** What this measurement has to stay under, when there is a target. */
+  readonly target?: Target;
+  /** Untimed. Called once, after the last timed run and before teardown. */
+  readSizeBytes?(): number | Promise<number>;
   /** Untimed. Called once at the end, always when `setup` succeeded, even when a run throws. */
   teardown?(): void | Promise<void>;
   run(): void | Promise<void>;
+}
+
+export const TARGET_KINDS = [
+  "median",
+  "p95",
+  "max",
+  "peak-memory",
+  "size",
+] as const;
+
+export interface Target {
+  /** Which figure of the result has to stay under the limit. */
+  readonly of: (typeof TARGET_KINDS)[number];
+  /** Milliseconds for a time, bytes for memory and size. */
+  readonly limit: number;
 }
 
 export interface TimingSummary {
   readonly runs: number;
   readonly minMs: number;
   readonly medianMs: number;
+  /** The 95th percentile, by nearest rank. */
+  readonly p95Ms: number;
   readonly maxMs: number;
 }
 
@@ -29,6 +50,9 @@ export interface MeasurementResult {
   readonly timing: TimingSummary;
   /** Peak resident memory of the whole process, in bytes. */
   readonly peakMemoryBytes: number;
+  /** Only for a measurement that reads a size. */
+  readonly sizeBytes?: number;
+  readonly target?: Target;
 }
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -43,10 +67,12 @@ export function summariseTimings(samples: readonly number[]): TimingSummary {
   const low = sorted[middle - 1] ?? 0;
   const high = sorted[middle] ?? 0;
   const medianMs = sorted.length % 2 === 1 ? high : (low + high) / 2;
+  const p95Rank = Math.ceil((95 * sorted.length) / 100);
   return {
     runs: sorted.length,
     minMs: sorted[0] ?? 0,
     medianMs,
+    p95Ms: sorted[p95Rank - 1] ?? 0,
     maxMs: sorted[sorted.length - 1] ?? 0,
   };
 }
@@ -62,6 +88,10 @@ function validateMeasurement(measurement: Measurement): void {
   }
   if (!Number.isInteger(measurement.iterations) || measurement.iterations < 1) {
     throw new Error("iterations must be an integer of 1 or more");
+  }
+  const { target } = measurement;
+  if (target?.of === "size" && measurement.readSizeBytes === undefined) {
+    throw new Error("a size target needs readSizeBytes");
   }
 }
 
@@ -81,6 +111,7 @@ export async function runMeasurement(
   await measurement.setup?.();
 
   const samples: number[] = [];
+  let sizeBytes: number | undefined;
   try {
     for (let i = 0; i < measurement.warmups; i++) {
       await measurement.beforeEach?.();
@@ -92,6 +123,7 @@ export async function runMeasurement(
       await measurement.run();
       samples.push(now() - start);
     }
+    sizeBytes = await measurement.readSizeBytes?.();
   } catch (error) {
     // The run's error is the useful one: a teardown failure must not hide it.
     try {
@@ -108,5 +140,7 @@ export async function runMeasurement(
     description: measurement.description,
     timing: summariseTimings(samples),
     peakMemoryBytes: readPeakMemoryBytes(),
+    ...(sizeBytes === undefined ? {} : { sizeBytes }),
+    ...(measurement.target === undefined ? {} : { target: measurement.target }),
   };
 }

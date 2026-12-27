@@ -2,8 +2,18 @@ import { execFile } from "node:child_process";
 import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runCli } from "@tulis/cli";
-import type { Measurement } from "./harness.ts";
+import {
+  createEditorCacheMeasurement,
+  createEditorFirstMeasurement,
+  createEditorIndexAgainMeasurement,
+  createEditorHistoryCheckMeasurement,
+  createEditorMemoryMeasurement,
+  createEditorRefreshMeasurement,
+  createEditorSessionMemoryMeasurement,
+  createEditorValidateMeasurement,
+} from "./editor-measurements.ts";
+import { createFreshMeasurement } from "./fresh-measurement.ts";
+import type { Measurement, Target } from "./harness.ts";
 import {
   CORPUS_SETTINGS,
   createCorpusCopy,
@@ -19,6 +29,14 @@ const CORPORA_DIR = fileURLToPath(
 const HISTORY_CORPORA_DIR = fileURLToPath(
   new URL("../../.cache/corpora-history/", import.meta.url),
 );
+const EDITOR_WORKER = fileURLToPath(
+  new URL(
+    "../../packages/vscode/dist/bundle/engine/editor-worker.js",
+    import.meta.url,
+  ),
+);
+const HISTORY_TARGET: Target = { of: "max", limit: 5 * 60 * 1000 };
+const MB = 1024 * 1024;
 /** Where `tulis index` saves the history pass, below the git folder. */
 const HISTORY_STATE_PARTS = [".git", "tulis", "cache", "history.json"] as const;
 const CHILD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -32,8 +50,18 @@ export interface IndexMeasurementOptions {
   readonly configYaml: string;
 }
 
+/**
+ * Loads the command line tool. Only the measurements that run it here do so,
+ * in setup: loaded for every measurement, it would count in the peak memory of
+ * the editor ones, whose own process never loads the engine.
+ */
+function loadCli(): Promise<typeof import("@tulis/cli")> {
+  return import("@tulis/cli");
+}
+
 /** Runs `tulis index` in-process in `cwd`. Throws, with the stderr text, on a non-zero exit code. */
 async function runIndex(cwd: string): Promise<void> {
+  const { runCli } = await loadCli();
   const stderr: string[] = [];
   const exitCode = await runCli(["index"], {
     cwd,
@@ -100,6 +128,7 @@ export function createIndexFirstMeasurement(
     warmups: 0,
     iterations: 3,
     async setup(): Promise<void> {
+      await loadCli();
       copy = await createCorpusCopy(options);
     },
     async beforeEach(): Promise<void> {
@@ -125,6 +154,7 @@ export function createIndexAgainMeasurement(
     warmups: 1,
     iterations: 5,
     async setup(): Promise<void> {
+      await loadCli();
       const created = await createCorpusCopy(options);
       try {
         await buildCacheInChild(created.dir);
@@ -155,6 +185,7 @@ async function pathExists(path: string): Promise<boolean> {
 export interface HistoryMeasurementOptions extends IndexMeasurementOptions {
   /** Runs `tulis index` in a folder. Default: in-process. Tests replace it. */
   readonly indexStep?: (cwd: string) => Promise<void>;
+  readonly target?: Target;
 }
 
 /**
@@ -170,6 +201,7 @@ export function createIndexHistoryMeasurement(
   return {
     name: options.name,
     description: options.description,
+    ...(options.target === undefined ? {} : { target: options.target }),
     warmups: 0,
     iterations: 3,
     async setup(): Promise<void> {
@@ -178,6 +210,7 @@ export function createIndexHistoryMeasurement(
           `History corpus not found at ${options.corpusDir}. Run pnpm corpora:history first.`,
         );
       }
+      await loadCli();
       const created = await createCorpusCopy({
         corpusDir: options.corpusDir,
         configYaml: options.configYaml,
@@ -229,6 +262,116 @@ const historyGovuk = {
   configYaml: CORPUS_SETTINGS.govuk.configYaml,
 };
 
+const editorKubernetes = { ...kubernetes, bundlePath: EDITOR_WORKER };
+/** With past edits to read, as in a writer's own clone. */
+const editorHistoryKubernetes = {
+  ...historyKubernetes,
+  bundlePath: EDITOR_WORKER,
+};
+/** The folder of the Kubernetes pages that the config includes. */
+const KUBERNETES_DOCS = "content/en/docs";
+const validatePages = {
+  docsFolder: KUBERNETES_DOCS,
+  pageSize: { minLines: 250, maxLines: 350 },
+};
+
+const EDITOR_MEASUREMENTS: readonly Measurement[] = [
+  createEditorFirstMeasurement({
+    corpusDir: join(CORPORA_DIR, CORPUS_SETTINGS.govuk.folder),
+    configYaml: CORPUS_SETTINGS.govuk.configYaml,
+    bundlePath: EDITOR_WORKER,
+    name: "editor-first-govuk",
+    description:
+      "First index of the GOV.UK developer docs in the editor worker, empty cache.",
+    runs: 3,
+    target: { of: "max", limit: 10_000 },
+  }),
+  createEditorFirstMeasurement({
+    ...editorKubernetes,
+    name: "editor-first-kubernetes",
+    description:
+      "First index of the Kubernetes docs in the editor worker, empty cache.",
+    runs: 3,
+    target: { of: "max", limit: 60_000 },
+  }),
+  createEditorMemoryMeasurement({
+    ...editorHistoryKubernetes,
+    name: "editor-memory-kubernetes",
+    description:
+      "Peak memory of one first index of the Kubernetes docs in the editor worker, with reading past edits and looking for word pairs.",
+    target: { of: "peak-memory", limit: 500 * MB },
+  }),
+  createEditorCacheMeasurement({
+    ...editorHistoryKubernetes,
+    name: "editor-cache-kubernetes",
+    description:
+      "Size on disk of the saved data after a first index of the Kubernetes docs, with reading past edits and looking for word pairs.",
+    target: { of: "size", limit: 100 * MB },
+  }),
+  createFreshMeasurement({
+    ...kubernetes,
+    name: "fresh-kubernetes",
+    description:
+      "Freshness check of the Kubernetes docs with no change: main is compared with the saved index, which is loaded.",
+    runs: 20,
+    target: { of: "p95", limit: 100 },
+  }),
+  createEditorIndexAgainMeasurement({
+    ...editorKubernetes,
+    name: "editor-index-again-kubernetes",
+    description:
+      "Index request with no change in the editor worker: the freshness check, the team files and word list, the whole report, and a second index load for word pairs.",
+    runs: 20,
+  }),
+  createEditorSessionMemoryMeasurement({
+    ...editorHistoryKubernetes,
+    ...validatePages,
+    name: "editor-session-memory-kubernetes",
+    description:
+      "Peak memory of one editor worker: a first index of the Kubernetes docs, 60 page checks, then 10 index requests.",
+    checks: 60,
+    indexRequests: 10,
+    target: { of: "peak-memory", limit: 500 * MB },
+  }),
+  createEditorValidateMeasurement({
+    ...editorKubernetes,
+    ...validatePages,
+    name: "editor-validate-kubernetes",
+    description:
+      "Validate the changed lines of a Kubernetes page of 300 lines.",
+    runs: 60,
+    whole: false,
+    target: { of: "p95", limit: 500 },
+  }),
+  createEditorValidateMeasurement({
+    ...editorKubernetes,
+    ...validatePages,
+    name: "editor-validate-file-kubernetes",
+    description: "Validate a whole Kubernetes page of 300 lines.",
+    runs: 60,
+    whole: true,
+    target: { of: "p95", limit: 1000 },
+  }),
+  createEditorRefreshMeasurement({
+    ...editorKubernetes,
+    name: "editor-refresh-kubernetes",
+    description: "Index refresh after a pull that changes 20 Kubernetes docs.",
+    docsFolder: KUBERNETES_DOCS,
+    runs: 5,
+    docsPerPull: 20,
+    target: { of: "max", limit: 3000 },
+  }),
+  createEditorHistoryCheckMeasurement({
+    ...editorHistoryKubernetes,
+    ...validatePages,
+    name: "editor-validate-after-first-index-kubernetes",
+    description:
+      "Validate Kubernetes pages right after a first index; past edits are still being read when the first check starts.",
+    runs: 20,
+    target: { of: "p95", limit: 500 },
+  }),
+];
+
 export const MEASUREMENTS: readonly Measurement[] = [
   createIndexFirstMeasurement({
     ...kubernetes,
@@ -256,16 +399,19 @@ export const MEASUREMENTS: readonly Measurement[] = [
   }),
   createIndexHistoryMeasurement({
     ...historyKubernetes,
+    target: HISTORY_TARGET,
     name: "history-kubernetes",
     description:
       "tulis index with a full cache, reading up to 5,000 commits of Kubernetes docs history from scratch, one worker.",
   }),
   createIndexHistoryMeasurement({
     ...historyGovuk,
+    target: HISTORY_TARGET,
     name: "history-govuk",
     description:
       "tulis index with a full cache, reading up to 5,000 commits of GOV.UK developer docs history from scratch, one worker.",
   }),
+  ...EDITOR_MEASUREMENTS,
 ];
 
 /** The measurement with this name, or undefined. */
