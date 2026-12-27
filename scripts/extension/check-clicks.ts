@@ -4,12 +4,14 @@ import { writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   CLICK_CHECKS,
+  CLICK_OFFER,
   CLICK_TEXT,
   CLICK_WORD,
   inLineEndings,
   judgeApplied,
   judgeHighlight,
   judgeListed,
+  judgeOffered,
   judgeUndone,
   judgeWent,
   oneLine,
@@ -276,32 +278,74 @@ const line = [...document.querySelectorAll(".monaco-editor .view-lines .view-lin
 return spot(line?.firstElementChild, document, 0, 0);`;
 }
 
-// The highlights, and the box of the word itself, which may be split over
-// several pieces of text.
-const DRAWN = `const box = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+// The first line holding the word, and the range of the word itself, which may
+// be split over several pieces of text.
+const FIND_WORD = `const findWord = () => {
+  const wanted = ${JSON.stringify(CLICK_WORD)};
+  for (const line of document.querySelectorAll(".monaco-editor .view-lines .view-line")) {
+    const start = line.textContent.indexOf(wanted);
+    if (start === -1) continue;
+    const range = document.createRange();
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let before = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const after = before + node.length;
+      if (before <= start && start < after) range.setStart(node, start - before);
+      if (before < start + wanted.length && start + wanted.length <= after) {
+        range.setEnd(node, start + wanted.length - before);
+      }
+      before = after;
+    }
+    return { line, range };
+  }
+  return null;
+};`;
+
+// The highlights, and the box of the word.
+const DRAWN = `${FIND_WORD}
+const box = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
 const marks = [...document.querySelectorAll(".monaco-editor .view-overlays .cdr")]
   .filter((e) => e.className.includes("TextEditorDecorationType"))
   .map((e) => ({ ...box(e.getBoundingClientRect()), background: getComputedStyle(e).backgroundColor }));
-const wanted = ${JSON.stringify(CLICK_WORD)};
-let word = null;
-for (const line of document.querySelectorAll(".monaco-editor .view-lines .view-line")) {
-  const start = line.textContent.indexOf(wanted);
-  if (start === -1) continue;
-  const range = document.createRange();
-  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-  let before = 0;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const after = before + node.length;
-    if (before <= start && start < after) range.setStart(node, start - before);
-    if (before < start + wanted.length && start + wanted.length <= after) {
-      range.setEnd(node, start + wanted.length - before);
-    }
-    before = after;
-  }
-  word = box(range.getBoundingClientRect());
-  break;
-}
-return { marks, word };`;
+const found = findWord();
+return { marks, word: found ? box(found.range.getBoundingClientRect()) : null };`;
+
+const WORD_SPOT = `${SPOT}
+${FIND_WORD}
+const found = findWord();
+return spot(found && {
+  getBoundingClientRect: () => found.range.getBoundingClientRect(),
+  contains: (e) => found.line.contains(e),
+}, document, 0, 0);`;
+
+// The bulb stays in the window while it is hidden.
+const BULB_SPOT = `${SPOT}
+const bulb = [...document.querySelectorAll(".lightBulbWidget")].find(
+  (e) => e.checkVisibility({ visibilityProperty: true }),
+);
+return spot(bulb, document, 0, 0);`;
+
+const MENU_ROW = ".action-widget .monaco-list-row";
+
+const MENU_ROWS = `if (!document.querySelector(".action-widget")) return null;
+return [...document.querySelectorAll(${JSON.stringify(MENU_ROW)})].map((e) => e.textContent.trim());`;
+
+const FIND_OFFER = `${SPOT}
+const row = [...document.querySelectorAll(${JSON.stringify(MENU_ROW)})].find(
+  (e) => e.textContent.trim().startsWith(${JSON.stringify(CLICK_OFFER)}),
+);`;
+
+const OFFER_SPOT = `${FIND_OFFER}
+return spot(row, document, 0, 0);`;
+
+// Some versions lay a clear block over a new menu until the pointer moves.
+// This sees through that block and nothing else.
+const OFFER_SPOT_UNDER_BLOCK = `${FIND_OFFER}
+return spot(row, {
+  elementFromPoint: (x, y) => document.elementsFromPoint(x, y).find(
+    (e) => !e.classList.contains("context-view-pointerBlock"),
+  ),
+}, 0, 0);`;
 
 /** Run in a webview's frame: `code` sees the panel's page, when it is ours. */
 function inPanelPage(code: string): string {
@@ -645,11 +689,13 @@ export async function driveClicks(options: ClickOptions): Promise<ClickResult> {
     await clickOn("The Apply button", () =>
       window.panelSpot(panelSpot(".evidence button.fix")),
     );
-    return judgedWhen(async () => {
-      const { text } = await state();
-      const { marks } = await drawn();
-      return judgeApplied({ text, eol: pageEol, marks });
-    });
+    return judgedWhen(applied);
+  }
+
+  async function applied(): Promise<Judgement> {
+    const { text } = await state();
+    const { marks } = await drawn();
+    return judgeApplied({ text, eol: pageEol, marks });
   }
 
   async function undoes(): Promise<Judgement> {
@@ -676,7 +722,41 @@ export async function driveClicks(options: ClickOptions): Promise<ClickResult> {
     return judgedWhen(look);
   }
 
-  const steps = [validates, lists, goes, applies, undoes];
+  async function offers(): Promise<Judgement> {
+    // The check after the undo comes after a pause: wait for its highlight.
+    await lookUntil(
+      drawn,
+      (after) => judgeHighlight({ before: [], after }).ok,
+      limits.stepMs,
+      waits,
+    );
+    await clickOn("The word", () => window.mainSpot(WORD_SPOT));
+    await clickOn("The lightbulb", () => window.mainSpot(BULB_SPOT));
+    return judgedWhen(async () => {
+      const rows = await window.runMain(MENU_ROWS);
+      return judgeOffered(
+        Array.isArray(rows) ? itemsOf(rows).map(String) : undefined,
+      );
+    });
+  }
+
+  async function chooses(): Promise<Judgement> {
+    const what = "The menu row";
+    // Moving there takes the clear block away; the click then needs the row
+    // itself on top.
+    await window.move(
+      await stillSpot(
+        what,
+        () => window.mainSpot(OFFER_SPOT_UNDER_BLOCK),
+        limits.stepMs,
+        waits,
+      ),
+    );
+    await clickOn(what, () => window.mainSpot(OFFER_SPOT));
+    return judgedWhen(applied);
+  }
+
+  const steps = [validates, lists, goes, applies, undoes, offers, chooses];
   const rows: Row[] = [];
   try {
     for (const [index, name] of CLICK_CHECKS.entries()) {

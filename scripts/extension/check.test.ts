@@ -12,6 +12,7 @@ import {
   judgeApplied,
   judgeHighlight,
   judgeListed,
+  judgeOffered,
   judgeUndone,
   judgeWent,
   parseClickState,
@@ -1267,6 +1268,8 @@ describe("the rows of the clicked window", () => {
       "Clicking the flag goes to its line",
       "Clicking Apply puts the fix in",
       "The undo key takes the fix back",
+      "The lightbulb offers the fix",
+      "Choosing it puts the fix in",
     ]);
     expect(exitCodeFor(clickRows(reported))).toBe(0);
   });
@@ -1286,6 +1289,20 @@ describe("the rows of the clicked window", () => {
       ...reported.slice(3),
     ]);
     expect(rows[2]).toEqual(failed);
+  });
+});
+
+describe("judgeOffered", () => {
+  it("passes a menu with the fix, and says what else it found", () => {
+    const row = 'Tulis: change to "email"';
+    expect(judgeOffered(["Quick Fix", row])).toEqual({ ok: true, detail: "" });
+    expect(judgeOffered(undefined).detail).toBe(
+      "The lightbulb's menu did not open.",
+    );
+    expect(judgeOffered(["Quick Fix", "Tulis: change to x"])).toEqual({
+      ok: false,
+      detail: `No row starts with ${row}: ["Quick Fix","Tulis: change to x"].`,
+    });
   });
 });
 

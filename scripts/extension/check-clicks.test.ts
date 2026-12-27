@@ -18,6 +18,7 @@ import {
 import {
   CLICK_CHECKS,
   CLICK_FIXED_TEXT,
+  CLICK_OFFER,
   CLICK_TEXT,
   inLineEndings,
 } from "./check-parts.ts";
@@ -281,6 +282,10 @@ const mark = { ...word, background: "rgb(1, 2, 3)" };
 /** A window that answers as VS Code would, and reacts to the clicks. */
 function fakeWindow(options: {
   applyWorks: boolean;
+  /** The words of the menu's row for the fix. */
+  offer?: string;
+  /** A clear block lies over a new menu, and what takes it away. */
+  block?: "until-moved" | "stays";
   /** The page's line ending, "\n" when left out. */
   eol?: string;
   /** What the page holds after Apply and after the undo key. */
@@ -318,17 +323,38 @@ function fakeWindow(options: {
   };
   save();
   // Each thing to click has its own place, so a click can be told apart.
-  const places = ["Validate", "Tulis", "flag", "Apply", "heading"];
+  const places = [
+    "Validate",
+    "Tulis",
+    "flag",
+    "Apply",
+    "heading",
+    "word",
+    "bulb",
+    "row",
+  ];
+  let menu = false;
+  let blocked = options.block !== undefined;
   const spotOf = (code: string) => {
-    const name = code.includes('includes("Validate")')
-      ? "Validate"
-      : code.includes('includes("Tulis")')
-        ? "Tulis"
-        : code.includes(".evidence button.fix")
-          ? "Apply"
-          : code.includes('"button.flag"')
-            ? "flag"
-            : "heading";
+    if (code.includes(".lightBulbWidget") && line !== 4) return "missing";
+    const name = code.includes(".lightBulbWidget")
+      ? "bulb"
+      : code.includes("startsWith(")
+        ? "row"
+        : code.includes("findWord")
+          ? "word"
+          : code.includes('includes("Validate")')
+            ? "Validate"
+            : code.includes('includes("Tulis")')
+              ? "Tulis"
+              : code.includes(".evidence button.fix")
+                ? "Apply"
+                : code.includes('"button.flag"')
+                  ? "flag"
+                  : "heading";
+    if (name === "row" && !menu) return "missing";
+    const seesThrough = code.includes("context-view-pointerBlock");
+    if (name === "row" && blocked && !seesThrough) return "covered";
     if (covered.has(name)) return "covered";
     return { x: places.indexOf(name), y: shifts.get(name) ?? 0 };
   };
@@ -336,7 +362,11 @@ function fakeWindow(options: {
     clicked.push(name);
     if (name === "Validate") drawn = true;
     if (name === "flag") line = 4;
-    if (name === "Apply" && options.applyWorks) {
+    // The heading that is clicked takes the cursor off the word's line.
+    if (name === "heading") line = 2;
+    if (name === "word") line = 4;
+    if (name === "bulb") menu = true;
+    if ((name === "Apply" || name === "row") && options.applyWorks) {
       text = options.applied ?? inLineEndings(CLICK_FIXED_TEXT, eol);
       drawn = false;
     }
@@ -347,12 +377,18 @@ function fakeWindow(options: {
       if (sessionId !== panel) return null;
       return code.includes("querySelectorAll") ? ["e-mail"] : spotOf(code);
     }
-    return code.includes("createRange")
-      ? { marks: drawn ? [mark] : [], word }
-      : spotOf(code);
+    if (code.includes("return { marks")) {
+      return { marks: drawn ? [mark] : [], word };
+    }
+    // The last of the two is the menu's words; the other asks for a spot.
+    if (code.includes(".action-widget") && !code.includes("spot(")) {
+      return menu ? ["Quick Fix", options.offer ?? CLICK_OFFER] : null;
+    }
+    return spotOf(code);
   };
   const moved = (name: string): void => {
     moves += 1;
+    if (name === "row" && options.block === "until-moved") blocked = false;
     const what = options.onMove?.(name, moves);
     if (what === "shift") shifts.set(name, (shifts.get(name) ?? 0) + 30);
     if (what === "cover") covered.add(name);
@@ -441,16 +477,46 @@ describe("driveClicks", () => {
       "flag",
       "Apply",
       "heading",
+      "word",
+      "bulb",
+      "row",
     ]);
     expect(existsSync(join(temp, "stop"))).toBe(true);
   });
 
-  it("fails the last two rows when Apply does nothing", async () => {
+  it("fails each row whose fix does not go in", async () => {
     const { rows } = await drive(fakeWindow({ applyWorks: false }), {
       limits: SHORT,
     });
-    expect(rows.map((row) => row.ok)).toEqual([true, true, true, false, false]);
+    expect(rows.map((row) => row.ok)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
     expect(rows[4]?.detail).toBe("There was no fix to take back.");
+  });
+
+  it("fails the lightbulb's row when the menu lacks the fix", async () => {
+    const end = fakeWindow({ applyWorks: true, offer: "Fix spelling" });
+    const { rows } = await drive(end, { limits: SHORT });
+    expect(rows[5]?.detail).toContain('["Quick Fix","Fix spelling"]');
+  });
+
+  it("chooses the fix once moving there clears the block over the menu", async () => {
+    const end = fakeWindow({ applyWorks: true, block: "until-moved" });
+    const { rows } = await drive(end);
+    expect(rows.filter((row) => !row.ok)).toEqual([]);
+  });
+
+  it("never presses a menu row that stays under the block", async () => {
+    const end = fakeWindow({ applyWorks: true, block: "stays" });
+    const { rows } = await drive(end, { limits: SHORT });
+    expect(rows[6]?.detail).toBe("The menu row was covered by something else.");
+    expect(pressed(end)).not.toContain("row");
   });
 
   it("passes each step on a page with CRLF line endings", async () => {
@@ -475,7 +541,16 @@ describe("driveClicks", () => {
     expect(rows[row]?.detail).toContain("The page reads");
   });
 
-  const ALL = ["Validate", "Tulis", "flag", "Apply", "heading"];
+  const ALL = [
+    "Validate",
+    "Tulis",
+    "flag",
+    "Apply",
+    "heading",
+    "word",
+    "bulb",
+    "row",
+  ];
   const pressed = (end: ReturnType<typeof fakeWindow>) =>
     end.presses.map(({ name }) => name);
 

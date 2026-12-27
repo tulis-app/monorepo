@@ -145,7 +145,8 @@ describe("fix messages", () => {
 
   it("leaves a plain argument as typed and quotes any other", () => {
     expect(fixArgumentText("docs/a_b-c.md")).toBe("docs/a_b-c.md");
-    expect(fixArgumentText("docs\\a.md")).toBe("docs\\a.md");
+    expect(fixArgumentText("docs\\a.md")).toBe('"docs\\a.md"');
+    expect(fixArgumentText("docs\\\\a.md")).toBe("<page>");
     expect(fixArgumentText("my docs/a.md")).toBe('"my docs/a.md"');
     expect(fixArgumentText("a&b.md")).toBe("<page>");
     const accent = String.fromCodePoint(0xe9);
@@ -264,6 +265,7 @@ describe.skipIf(process.platform === "win32")(
       "a;touch pwned;.md",
       "(touch pwned).md",
       "a\\ ; touch pwned.md",
+      "a\\b.md",
       "it's; touch pwned '.md",
       "#touch pwned.md",
       "{a,b} ~ [ab] = @ + ,.md",
