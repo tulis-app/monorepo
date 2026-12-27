@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
   GitSetupError,
@@ -9,7 +10,12 @@ import {
 } from "@tulis/pena";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
 import { afterEach, describe, expect, it } from "vitest";
-import { failureFor, failureIn, openFolder } from "./open-folder.js";
+import {
+  failureFor,
+  failureIn,
+  openFolder,
+  RepoRefusedError,
+} from "./open-folder.js";
 
 const repos: TestRepo[] = [];
 
@@ -118,6 +124,46 @@ describe("failureFor", () => {
       line: 3,
     });
   });
+
+  it("names a refused repo, with no path", () => {
+    expect(failureFor(new RepoRefusedError())).toStrictEqual({
+      kind: "failed",
+      problem: "repo-refused",
+      errorName: undefined,
+    });
+  });
+
+  // The stand-in git is a shell script, which Windows can't run.
+  it.skipIf(process.platform === "win32")(
+    "says so when git refuses the folder",
+    async () => {
+      const folder = mkdtempSync(join(tmpdir(), "tulis-refused-"));
+      try {
+        const gitPath = join(folder, "git");
+        writeFileSync(
+          gitPath,
+          [
+            "#!/bin/sh",
+            'if [ "$1" = "--version" ]; then echo "git version 2.40.0"; exit 0; fi',
+            "printf '\\tgit config --global --add safe.directory /x\\n' >&2",
+            "exit 128",
+            "",
+          ].join("\n"),
+          { mode: 0o755 },
+        );
+        const error: unknown = await openFolder({ gitPath }, folder).catch(
+          (thrown: unknown) => thrown,
+        );
+        expect(await failureIn({ gitPath }, folder, error)).toStrictEqual({
+          kind: "failed",
+          problem: "repo-refused",
+          errorName: undefined,
+        });
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("gives only the class name of any other error", () => {
     expect(failureFor(new RangeError("words"))).toStrictEqual({

@@ -36,6 +36,7 @@ export const SHOW_LOG = "Show Log";
 export const OPEN_FILE = "Open File";
 export const OPEN_SETTINGS_FILE = "Open Settings File";
 export const CHOOSE_BRANCH = "Choose Branch";
+export const MARK_AS_SAFE = "Mark as Safe...";
 export const OPEN_REPORT = "Open House Style Report";
 export const TOO_LONG_MESSAGE = "Not checked: this took too long. Try again.";
 export const SHALLOW_MESSAGE =
@@ -251,6 +252,8 @@ export function failedMessage({
   switch (problem) {
     case "not-a-repo":
       return "Not checked: this folder isn't a git repo.";
+    case "repo-refused":
+      return "Not checked: git blocks this folder, because another user owns it.";
     case "folder-gone":
       return "Not checked: this folder was moved or deleted.";
     case "no-branches":

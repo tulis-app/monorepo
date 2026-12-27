@@ -4,6 +4,7 @@
 
 export type FolderProblem =
   | "not-a-repo"
+  | "repo-refused"
   | "folder-gone"
   | "no-git"
   | "no-prod-branch"
@@ -121,6 +122,7 @@ export function isLine(value: unknown): value is number {
 function isProblem(value: unknown): value is FolderProblem {
   return (
     value === "not-a-repo" ||
+    value === "repo-refused" ||
     value === "folder-gone" ||
     value === "no-branches" ||
     value === "no-git" ||

@@ -1,10 +1,12 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runCli } from "@tulis/cli";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { CORPUS_SETTINGS } from "./corpus-copy.ts";
-import { runMeasurement, type Measurement } from "./harness.ts";
+import { runMeasurement, type Measurement, type Target } from "./harness.ts";
 import {
   MEASUREMENTS,
   createIndexFirstMeasurement,
@@ -20,6 +22,33 @@ const NAMES = [
   "index-again-gitlab",
 ];
 const HISTORY_NAMES = ["history-kubernetes", "history-govuk"];
+
+const MB = 1024 * 1024;
+/** Name, warmups, timed runs, and what has to stay under which limit. */
+const EDITOR: readonly [string, number, number, Target | undefined][] = [
+  ["editor-first-govuk", 0, 3, { of: "max", limit: 10_000 }],
+  ["editor-first-kubernetes", 0, 3, { of: "max", limit: 60_000 }],
+  ["editor-memory-kubernetes", 0, 1, { of: "peak-memory", limit: 500 * MB }],
+  ["editor-cache-kubernetes", 0, 1, { of: "size", limit: 100 * MB }],
+  ["fresh-kubernetes", 2, 20, { of: "p95", limit: 100 }],
+  ["editor-index-again-kubernetes", 1, 20, undefined],
+  [
+    "editor-session-memory-kubernetes",
+    0,
+    1,
+    { of: "peak-memory", limit: 500 * MB },
+  ],
+  ["editor-validate-kubernetes", 1, 60, { of: "p95", limit: 500 }],
+  ["editor-validate-file-kubernetes", 1, 60, { of: "p95", limit: 1000 }],
+  ["editor-refresh-kubernetes", 0, 5, { of: "max", limit: 3000 }],
+  [
+    "editor-validate-after-first-index-kubernetes",
+    0,
+    20,
+    { of: "p95", limit: 500 },
+  ],
+];
+const EDITOR_NAMES = EDITOR.map(([name]) => name);
 
 const repos: TestRepo[] = [];
 
@@ -43,20 +72,75 @@ async function tinyCorpus(): Promise<TestRepo> {
 }
 
 describe("MEASUREMENTS", () => {
-  it("holds the four index measurements and the two history ones", () => {
+  it("holds the index, history and editor measurements", () => {
     expect(MEASUREMENTS.map((m) => m.name)).toEqual([
       ...NAMES,
       ...HISTORY_NAMES,
+      ...EDITOR_NAMES,
     ]);
   });
 
   it("gives each a description and the planned run counts", () => {
-    for (const measurement of MEASUREMENTS) {
+    const cli = MEASUREMENTS.filter((m) => !EDITOR_NAMES.includes(m.name));
+    for (const measurement of cli) {
       expect(measurement.description.endsWith(".")).toBe(true);
       const again = measurement.name.startsWith("index-again");
       expect(measurement.warmups).toBe(again ? 1 : 0);
       expect(measurement.iterations).toBe(again ? 5 : 3);
     }
+  });
+
+  it("sets no target for the command line index, 5 minutes for history", () => {
+    for (const name of NAMES) {
+      expect(findMeasurement(name)?.target).toBeUndefined();
+    }
+    for (const name of HISTORY_NAMES) {
+      expect(findMeasurement(name)?.target).toEqual({
+        of: "max",
+        limit: 300_000,
+      });
+    }
+  });
+
+  it.each(EDITOR)(
+    "gives %s its runs and target",
+    (name, warmups, iterations, target) => {
+      const measurement = findMeasurement(name);
+      expect(measurement?.description.endsWith(".")).toBe(true);
+      expect(measurement?.warmups).toBe(warmups);
+      expect(measurement?.iterations).toBe(iterations);
+      expect(measurement?.target).toEqual(target);
+    },
+  );
+
+  it("loads no engine until a measurement needs it", () => {
+    // In a process of its own, as each measurement runs. The engine is a
+    // package of this repo, so its files are looked for by their folder.
+    const script = `
+      import { registerHooks } from "node:module";
+      let loaded = 0;
+      registerHooks({
+        load(url, context, next) {
+          if (/[/]packages[/](cli|pena)[/]/.test(url)) loaded += 1;
+          return next(url, context);
+        },
+      });
+      await import("./scripts/bench/measurements.ts");
+      const before = loaded;
+      await import("@tulis/cli");
+      console.log(JSON.stringify({ before, seen: loaded > 0 }));
+    `;
+    const output = execFileSync(
+      process.execPath,
+      ["--input-type=module", "--eval", script],
+      {
+        cwd: fileURLToPath(new URL("../..", import.meta.url)),
+        encoding: "utf8",
+        env: { ...process.env, NODE_OPTIONS: "" },
+      },
+    );
+    // The second import shows that a loaded engine is seen.
+    expect(JSON.parse(output)).toEqual({ before: 0, seen: true });
   });
 
   it("has hooks on every measurement", () => {

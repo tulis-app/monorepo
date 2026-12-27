@@ -1,7 +1,12 @@
 import { execFile } from "node:child_process";
 import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Measurement, MeasurementResult } from "./harness.ts";
+import {
+  TARGET_KINDS,
+  type Measurement,
+  type MeasurementResult,
+  type Target,
+} from "./harness.ts";
 import { reportToJson, resultFileName } from "./report.ts";
 import type { BenchReport, MachineInfo } from "./report.ts";
 
@@ -46,6 +51,18 @@ function readNumber(
   return value;
 }
 
+function readTarget(measurementName: string, value: unknown): Target {
+  if (!isRecord(value)) {
+    return fail(measurementName, "target");
+  }
+  const of = TARGET_KINDS.find((kind) => kind === value["of"]);
+  if (of === undefined) {
+    return fail(measurementName, "target.of");
+  }
+  const limit = readNumber(measurementName, value, "limit", "target.limit");
+  return { of, limit };
+}
+
 /** Parses and strictly checks a child's stdout as a MeasurementResult. Throws an Error naming the measurement and the bad field. */
 export function parseMeasurementResult(
   measurementName: string,
@@ -80,6 +97,7 @@ export function parseMeasurementResult(
     "medianMs",
     "timing.medianMs",
   );
+  const p95Ms = readNumber(measurementName, timing, "p95Ms", "timing.p95Ms");
   const maxMs = readNumber(measurementName, timing, "maxMs", "timing.maxMs");
   const peakMemoryBytes = readNumber(
     measurementName,
@@ -87,11 +105,24 @@ export function parseMeasurementResult(
     "peakMemoryBytes",
     "peakMemoryBytes",
   );
+  const sizeBytes =
+    data["sizeBytes"] === undefined
+      ? undefined
+      : readNumber(measurementName, data, "sizeBytes", "sizeBytes");
+  const target =
+    data["target"] === undefined
+      ? undefined
+      : readTarget(measurementName, data["target"]);
+  if (target?.of === "size" && sizeBytes === undefined) {
+    return fail(measurementName, "sizeBytes");
+  }
   return {
     name,
     description,
-    timing: { runs, minMs, medianMs, maxMs },
+    timing: { runs, minMs, medianMs, p95Ms, maxMs },
     peakMemoryBytes,
+    ...(sizeBytes === undefined ? {} : { sizeBytes }),
+    ...(target === undefined ? {} : { target }),
   };
 }
 
@@ -120,7 +151,7 @@ export async function runBench(options: RunBenchOptions): Promise<BenchReport> {
     results.push(result);
   }
   return {
-    formatVersion: 1,
+    formatVersion: 2,
     startedAt: options.startedAt.toISOString(),
     tulisCommit: options.tulisCommit,
     machine: options.machine,

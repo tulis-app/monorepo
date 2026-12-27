@@ -25,7 +25,7 @@ function goodResult(name = "a-one"): MeasurementResult {
   return {
     name,
     description: "d",
-    timing: { runs: 3, minMs: 1, medianMs: 2, maxMs: 3 },
+    timing: { runs: 3, minMs: 1, medianMs: 2, p95Ms: 3, maxMs: 3 },
     peakMemoryBytes: 1000,
   };
 }
@@ -51,6 +51,29 @@ describe("parseMeasurementResult", () => {
     );
   });
 
+  it("keeps the size and the target", () => {
+    const result: MeasurementResult = {
+      ...goodResult(),
+      sizeBytes: 12,
+      target: { of: "size", limit: 20 },
+    };
+    expect(parseMeasurementResult("a-one", JSON.stringify(result))).toEqual(
+      result,
+    );
+  });
+
+  it.each([
+    [{ target: { of: "mean", limit: 1 } }, /target\.of/],
+    [{ target: { of: "max", limit: "1" } }, /target\.limit/],
+    [{ target: "max" }, /target/],
+    [{ target: { of: "size", limit: 1 } }, /sizeBytes/],
+    [{ sizeBytes: -1 }, /sizeBytes/],
+    [{ timing: { runs: 1, minMs: 1, medianMs: 1, maxMs: 1 } }, /timing\.p95Ms/],
+  ])("rejects %j", (overrides, message) => {
+    const bad = JSON.stringify({ ...goodResult(), ...overrides });
+    expect(() => parseMeasurementResult("a-one", bad)).toThrow(message);
+  });
+
   it("rejects bad JSON", () => {
     expect(() => parseMeasurementResult("a-one", "{nope")).toThrow(/a-one/);
   });
@@ -72,7 +95,7 @@ describe("parseMeasurementResult", () => {
   it("rejects a negative time", () => {
     const bad = {
       ...goodResult(),
-      timing: { runs: 3, minMs: -1, medianMs: 2, maxMs: 3 },
+      timing: { runs: 3, minMs: -1, medianMs: 2, p95Ms: 3, maxMs: 3 },
     };
     expect(() => parseMeasurementResult("a-one", JSON.stringify(bad))).toThrow(
       /timing.minMs/,
@@ -82,7 +105,7 @@ describe("parseMeasurementResult", () => {
   it("rejects runs of 0", () => {
     const bad = {
       ...goodResult(),
-      timing: { runs: 0, minMs: 1, medianMs: 2, maxMs: 3 },
+      timing: { runs: 0, minMs: 1, medianMs: 2, p95Ms: 3, maxMs: 3 },
     };
     expect(() => parseMeasurementResult("a-one", JSON.stringify(bad))).toThrow(
       /timing.runs/,
@@ -132,7 +155,7 @@ describe("runBench", () => {
       "end b-two",
     ]);
     expect(started).toEqual(["a-one", "b-two"]);
-    expect(report.formatVersion).toBe(1);
+    expect(report.formatVersion).toBe(2);
     expect(report.startedAt).toBe("2026-11-26T09:05:03.120Z");
     expect(report.tulisCommit).toBe("a".repeat(40));
     expect(report.machine).toEqual(machine);
@@ -155,7 +178,7 @@ describe("runBench", () => {
 describe("saveReport", () => {
   let tmp: string;
   const report: BenchReport = {
-    formatVersion: 1,
+    formatVersion: 2,
     startedAt: "2026-11-26T09:05:03.120Z",
     tulisCommit: null,
     machine,

@@ -81,6 +81,7 @@ describe("parseFailed with facts", () => {
 
   it.each([
     failed("folder-gone"),
+    failed("repo-refused"),
     failed("no-branches"),
     failed("no-prod-branch"),
     failed("no-prod-branch", { branch: "main" }),
@@ -97,6 +98,8 @@ describe("parseFailed with facts", () => {
   });
 
   it.each([
+    failed("repo-blocked"),
+    failed("repo-refused", { path: "/repo/.tulis/config.yaml" }),
     failed("no-prod-branch", { branch: 1 }),
     failed("no-prod-branch", { branch: "a b" }),
     failed("no-branches", { branch: "main" }),

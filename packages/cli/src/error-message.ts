@@ -15,6 +15,7 @@ import {
   missingNamedFolderMessage,
   noProdRefMessage,
   notGitRepoMessage,
+  repoRefusedMessage,
   reviewFileErrorMessage,
   teamFileMessage,
   unexpectedErrorMessage,
@@ -46,6 +47,18 @@ export class NotGitRepoError extends Error {
   }
 }
 
+/** Git will not use the repo, because another user owns its folder. */
+export class RepoRefusedError extends Error {
+  /** The folder as git wrote it; undefined when it can't be read back. */
+  readonly folder: string | undefined;
+
+  constructor(folder: string | undefined) {
+    super("Git blocks this folder.");
+    this.name = "RepoRefusedError";
+    this.folder = folder;
+  }
+}
+
 /** The text to print on stderr for an error. Never a stack trace. */
 export function errorMessage(
   error: unknown,
@@ -67,6 +80,9 @@ export function errorMessage(
   }
   if (error instanceof NotGitRepoError) {
     return notGitRepoMessage(error.gitSaid, style);
+  }
+  if (error instanceof RepoRefusedError) {
+    return repoRefusedMessage(error.folder);
   }
   if (error instanceof NoProdRefError) {
     return noProdRefMessage(error);

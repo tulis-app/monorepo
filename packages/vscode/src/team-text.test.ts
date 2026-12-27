@@ -121,6 +121,10 @@ describe("the words about an answer that was not saved", () => {
       "Not saved: Tulis needs Git 2.25 or later and couldn't use one.",
     ],
     ["no-prod-branch", "Not saved: something went wrong. See the Tulis log."],
+    [
+      "repo-refused",
+      "Not saved: git blocks this folder, because another user owns it.",
+    ],
     ["folder-gone", "Not saved: this folder was moved or deleted."],
     ["no-branches", "Not saved: something went wrong. See the Tulis log."],
     ["other", "Not saved: something went wrong. See the Tulis log."],

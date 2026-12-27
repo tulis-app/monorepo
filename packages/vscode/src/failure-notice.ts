@@ -1,9 +1,9 @@
 // The notice for work that could not be done in a folder, with the button that
 // helps when there is one.
 import { basename } from "node:path";
-import { workspace, type LogOutputChannel } from "vscode";
+import { commands, workspace, type LogOutputChannel } from "vscode";
 import { offer, tellAboutFile } from "./notices.js";
-import { CHOOSE_BRANCH, SHOW_LOG } from "./validate-text.js";
+import { CHOOSE_BRANCH, MARK_AS_SAFE, SHOW_LOG } from "./validate-text.js";
 import type { Failed } from "./worker/messages.js";
 
 /** For work that could not even be asked for. */
@@ -33,6 +33,11 @@ export function tellFailure(
     offer(message, SHOW_LOG, () => {
       actions.log.show();
     });
+  } else if (failed.problem === "repo-refused") {
+    // The list VS Code's own git extension has for this. Tulis changes nothing.
+    offer(message, MARK_AS_SAFE, () =>
+      commands.executeCommand("git.manageUnsafeRepositories"),
+    );
   } else if (failed.problem === "no-prod-branch") {
     offer(message, CHOOSE_BRANCH, actions.chooseBranch);
   } else {

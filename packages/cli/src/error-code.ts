@@ -9,7 +9,11 @@ import {
 } from "@tulis/pena";
 import { CheckFileError } from "./commands/check-result.js";
 import { DiscoverReviewFileError } from "./commands/discover-errors.js";
-import { MissingFolderError, NotGitRepoError } from "./error-message.js";
+import {
+  MissingFolderError,
+  NotGitRepoError,
+  RepoRefusedError,
+} from "./error-message.js";
 
 /**
  * The fixed name of every reason a command can stop with exit code 2. Scripts
@@ -21,6 +25,7 @@ export type ErrorCode =
   | "git-failed"
   | "folder-not-usable"
   | "not-a-git-repo"
+  | "repo-refused"
   | "no-prod-branch"
   | "unclear-prod-branch"
   | "team-file-problem"
@@ -48,6 +53,7 @@ export function errorCode(error: unknown): ErrorCode {
   if (error instanceof DiscoverReviewFileError) return "review-file-problem";
   if (error instanceof MissingFolderError) return "folder-not-usable";
   if (error instanceof NotGitRepoError) return "not-a-git-repo";
+  if (error instanceof RepoRefusedError) return "repo-refused";
   if (error instanceof NoProdRefError) return "no-prod-branch";
   if (error instanceof UnclearProdBranchError) return "unclear-prod-branch";
   if (error instanceof GitSetupError) return "git-not-usable";

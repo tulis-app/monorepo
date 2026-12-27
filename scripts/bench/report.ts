@@ -1,5 +1,5 @@
 import { arch, availableParallelism, cpus, platform, totalmem } from "node:os";
-import type { MeasurementResult } from "./harness.ts";
+import type { MeasurementResult, Target } from "./harness.ts";
 
 export interface MachineInfo {
   readonly platform: string;
@@ -13,7 +13,7 @@ export interface MachineInfo {
 
 export interface BenchReport {
   /** Format version of this JSON file. */
-  readonly formatVersion: 1;
+  readonly formatVersion: 2;
   /** ISO 8601 time the run started. */
   readonly startedAt: string;
   /** Full SHA of the Tulis commit, or null if unknown. */
@@ -50,8 +50,12 @@ const HEADERS = [
   "Runs",
   "Min (ms)",
   "Median (ms)",
+  "p95 (ms)",
   "Max (ms)",
   "Peak memory (MB)",
+  "Size (MB)",
+  "Target",
+  "Met",
 ] as const;
 
 function formatMs(value: number): string {
@@ -62,6 +66,44 @@ function formatMegabytes(bytes: number): string {
   return (bytes / 1024 / 1024).toFixed(1);
 }
 
+function formatTarget(target: Target | undefined): string {
+  if (target === undefined) {
+    return "";
+  }
+  const { of, limit } = target;
+  return of === "peak-memory" || of === "size"
+    ? `${of} < ${formatMegabytes(limit)} MB`
+    : `${of} < ${String(limit)} ms`;
+}
+
+function measuredValue(result: MeasurementResult, of: Target["of"]) {
+  switch (of) {
+    case "median":
+      return result.timing.medianMs;
+    case "p95":
+      return result.timing.p95Ms;
+    case "max":
+      return result.timing.maxMs;
+    case "peak-memory":
+      return result.peakMemoryBytes;
+    case "size":
+      return result.sizeBytes;
+  }
+}
+
+/** "yes" only when the figure is strictly under the limit; empty with no target. */
+function formatMet(result: MeasurementResult): string {
+  const { target } = result;
+  if (target === undefined) {
+    return "";
+  }
+  const value = measuredValue(result, target.of);
+  if (value === undefined) {
+    return "";
+  }
+  return value < target.limit ? "yes" : "no";
+}
+
 /** A plain-text table with one row per result. */
 export function formatTable(results: readonly MeasurementResult[]): string {
   const rows: string[][] = results.map((result) => [
@@ -69,8 +111,12 @@ export function formatTable(results: readonly MeasurementResult[]): string {
     String(result.timing.runs),
     formatMs(result.timing.minMs),
     formatMs(result.timing.medianMs),
+    formatMs(result.timing.p95Ms),
     formatMs(result.timing.maxMs),
     formatMegabytes(result.peakMemoryBytes),
+    result.sizeBytes === undefined ? "" : formatMegabytes(result.sizeBytes),
+    formatTarget(result.target),
+    formatMet(result),
   ]);
 
   const widths = HEADERS.map((header, column) =>

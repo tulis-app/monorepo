@@ -189,6 +189,10 @@ describe("failedMessage", () => {
       "Not checked: Tulis needs Git 2.25 or later and couldn't use one.",
     ],
     ["no-prod-branch", "Not checked: can't find the main branch."],
+    [
+      "repo-refused",
+      "Not checked: git blocks this folder, because another user owns it.",
+    ],
     ["folder-gone", "Not checked: this folder was moved or deleted."],
     [
       "no-branches",

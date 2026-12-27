@@ -68,6 +68,12 @@ describe("outcomeLine", () => {
       "Tulis needs Git 2.25 or later and couldn't use one.",
     ],
     ["no-prod-branch", undefined, "warn", "couldn't find the main branch."],
+    [
+      "repo-refused",
+      undefined,
+      "warn",
+      "git blocks this folder, because another user owns it.",
+    ],
     ["folder-gone", undefined, "warn", "the folder was moved or deleted."],
     ["no-branches", undefined, "warn", "no branches yet."],
     [
