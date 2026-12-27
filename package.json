@@ -1,6 +1,7 @@
 {
   "name": "tulis-workspace",
   "private": true,
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
