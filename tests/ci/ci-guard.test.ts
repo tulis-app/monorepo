@@ -4,12 +4,15 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   findAuditProblems,
+  findForbiddenWrites,
   findOldestGitProblems,
+  findPublishProblems,
   findSmokeProblems,
   findUnpinnedActions,
+  findWebsiteProblems,
   findWindowsSmokeProblems,
-  findWritePermissions,
   hasTopLevelReadPermissions,
+  PUBLISH_FILE,
   type WorkflowFinding,
 } from "./workflow-rules.js";
 
@@ -35,12 +38,12 @@ function readWorkflow(name: string): string {
 }
 
 function collect(
-  rule: (text: string) => WorkflowFinding[],
+  rule: (text: string, name: string) => WorkflowFinding[],
   label: string,
 ): string[] {
   const problems: string[] = [];
   for (const name of files) {
-    for (const finding of rule(readWorkflow(name))) {
+    for (const finding of rule(readWorkflow(name), name)) {
       problems.push(
         `${workflowDir}/${name}:${String(finding.line)} ${label}: ${finding.text}`,
       );
@@ -70,8 +73,20 @@ describe("CI guard", () => {
     expect(collect(findUnpinnedActions, "unpinned action")).toEqual([]);
   });
 
-  it("grants no write permissions", () => {
-    expect(collect(findWritePermissions, "write permission")).toEqual([]);
+  it("grants no write permissions, except to publish the website", () => {
+    const writes = (text: string, name: string): WorkflowFinding[] =>
+      findForbiddenWrites(name, text);
+    expect(collect(writes, "grants or can hide a write permission")).toEqual(
+      [],
+    );
+  });
+
+  it("publishes the website only by hand, from main", () => {
+    expect(findPublishProblems(readWorkflow(PUBLISH_FILE))).toEqual([]);
+  });
+
+  it("fails the build when the website can't be built", () => {
+    expect(findWebsiteProblems(readWorkflow("ci.yml"))).toEqual([]);
   });
 
   it("fails the build when a dependency audit fails", () => {

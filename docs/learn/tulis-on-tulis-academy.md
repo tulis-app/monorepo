@@ -6,7 +6,7 @@ description: What Tulis found when we checked Tulis Academy with it, what we fix
 
 These pages are a docs set too, so we checked them with Tulis. Here's what it found, what we changed, and what we left alone.
 
-This is one small docs set, written by people who know the tool. It shows how Tulis behaves here, and proves little about your docs. For a larger test, on public docs we didn't write, read [how often it's right](../../README.md#how-often-its-right).
+This is one small docs set, written by people who know the tool. It shows how Tulis behaves here, and proves little about your docs. For a larger test, on public docs we didn't write, read [how often it's right](https://github.com/tulis-app/.github/blob/main/profile/README.md#how-often-its-right).
 
 ## The numbers
 

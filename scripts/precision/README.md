@@ -21,7 +21,7 @@ These steps rebuild the same 600 flags on your machine and score them with our a
    pnpm typecheck
    ```
 
-2. Download the [six doc sets](../../README.md#tested-on) at the versions we checked:
+2. Download the [six doc sets](https://github.com/tulis-app/.github/blob/main/profile/README.md#tested-on) at the versions we checked:
 
    ```sh
    pnpm corpora

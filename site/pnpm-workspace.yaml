@@ -1,0 +1,16 @@
+# Save exact versions, never ranges.
+saveExact: true
+# Refuse to install when Node does not match "engines".
+engineStrict: true
+# Fail the install if a dependency has an install script that is not allowed.
+strictDepBuilds: true
+# No dependency may run build scripts.
+allowBuilds:
+  # Both work without their scripts.
+  esbuild: false
+  sharp: false
+# Only install versions published at least 7 days ago (minutes).
+minimumReleaseAge: 10080
+overrides:
+  # Fixes two high advisories in the tree under css-select.
+  domutils: 4.1.2

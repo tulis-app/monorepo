@@ -1,0 +1,247 @@
+/* Colours and type. The first block is the dark theme. */
+:root {
+  --sl-font: "Inter Variable";
+  --sl-font-mono: "JetBrains Mono Variable";
+  --serif: "Newsreader Variable", Georgia, serif;
+  --red: #c43b35;
+  --brown: #705145;
+  --sl-color-accent-low: #3a1b19;
+  --sl-color-accent: #c43b35;
+  --sl-color-accent-high: #f0948d;
+  --sl-color-white: #f6f1ea;
+  --sl-color-gray-1: #e8e1d8;
+  --sl-color-gray-2: #c9c0b6;
+  --sl-color-gray-3: #a1978d;
+  --sl-color-gray-4: #5d5751;
+  --sl-color-gray-5: #3a3835;
+  --sl-color-gray-6: #2a2b2a;
+  --sl-color-black: #202221;
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+  --note: #b89273;
+  --important: #d9a441;
+  --command-ink: #82aaff;
+  --code-surface: var(--sl-color-gray-6);
+  --code-border: color-mix(in srgb, var(--sl-color-gray-5), transparent 25%);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #f6e1dc;
+  --sl-color-accent: #b5322d;
+  --sl-color-accent-high: #8f2521;
+  --sl-color-white: #1e1e1e;
+  --sl-color-gray-1: #2a2826;
+  --sl-color-gray-2: #3d3935;
+  --sl-color-gray-3: #6b625b;
+  --sl-color-gray-4: #8d837a;
+  --sl-color-gray-5: #d5cdc3;
+  --sl-color-gray-6: #f0ebe3;
+  --sl-color-gray-7: #f5f1ea;
+  --sl-color-black: #faf8f5;
+  --note: #705145;
+  --important: #7a5200;
+  --command-ink: #3b61b0;
+  --code-surface: var(--sl-color-gray-7);
+}
+
+header.header {
+  border-top: 5px solid var(--red);
+}
+
+.site-title {
+  font-family: var(--serif);
+  color: var(--sl-color-white);
+}
+
+.site-title img {
+  height: 2.1rem;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--serif);
+  letter-spacing: -0.01em;
+}
+
+h1#_top {
+  font-size: clamp(2.4rem, 6vw, 3.6rem);
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.sl-markdown-content h2 {
+  font-size: 2.1rem;
+  font-weight: 500;
+}
+
+.sl-markdown-content h3 {
+  font-size: 1.4rem;
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  border-top: 1px solid var(--sl-color-gray-5);
+  padding-top: 1.1rem;
+}
+
+.sl-markdown-content ol > li::marker {
+  font-family: var(--serif);
+  font-weight: 600;
+  color: var(--sl-color-text-accent);
+}
+
+.sl-markdown-content img {
+  border: 1px solid var(--sl-color-gray-5);
+}
+
+/*
+ * Command blocks have a window bar. Its three dots are one circle and two
+ * copies of it, in the colours a Mac window uses.
+ */
+.sl-markdown-content .expressive-code .frame.is-terminal .header::before {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background-color: #ff5f57;
+  box-shadow:
+    1.1rem 0 #febc2e,
+    2.2rem 0 #28c840;
+  mask-image: none;
+  opacity: 1;
+}
+
+/* Code in a sentence looks like code in a block, at the size of its text. */
+.sl-markdown-content code:not(:where(.not-content *)) {
+  background: var(--code-surface);
+  border: 1px solid var(--code-border);
+  color: var(--command-ink);
+  font-size: 0.875em;
+}
+
+/* A link stays a link. */
+.sl-markdown-content a code:not(:where(.not-content *)) {
+  color: inherit;
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background: transparent;
+  color: var(--sl-color-text-accent);
+  border-inline-start: 3px solid var(--red);
+  border-radius: 0;
+}
+
+/* Notes of every kind: a dashed box, told apart by their labels. */
+.starlight-aside {
+  border: 1px dashed var(--brown);
+  background: var(--sl-color-gray-6);
+}
+
+/* The palette in place of Starlight's blue, purple and orange. */
+.starlight-aside--note,
+.starlight-aside--tip {
+  --sl-color-asides-text-accent: var(--note);
+}
+
+.starlight-aside--caution {
+  --sl-color-asides-text-accent: var(--important);
+}
+
+.starlight-aside--danger {
+  --sl-color-asides-text-accent: var(--sl-color-text-accent);
+}
+
+/* On a touch screen the copy button is always shown, so it gets its own row. */
+@media (hover: none) {
+  .expressive-code pre > code {
+    padding-block-start: 3.25rem;
+  }
+}
+
+.site-footer {
+  border-top: 1px solid var(--sl-color-gray-5);
+  padding-top: 1rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+.site-footer p + p {
+  margin-top: 0.25rem;
+}
+
+.site-footer a {
+  color: inherit;
+}
+
+.site-footer a + a {
+  margin-inline-start: 1rem;
+}
+
+@media (min-width: 50rem) {
+  .sidebar-pane {
+    background: var(--sl-color-gray-6);
+  }
+}
+
+/*
+ * Wide windows. Starlight gives "On this page" half of all the free space; here
+ * it is a narrow column at the window's edge, and the text is centred between it
+ * and the menu.
+ */
+@media (min-width: 72rem) {
+  :root[data-has-sidebar][data-has-toc] {
+    --toc-width: 14rem;
+    --sl-content-width: 48rem;
+    /* The text column with its padding. */
+    --pane-width: calc(var(--sl-content-width) + 2 * var(--sl-content-pad-x));
+  }
+
+  [data-has-sidebar][data-has-toc] .main-pane {
+    --sl-content-margin-inline: auto;
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-has-sidebar][data-has-toc] .right-sidebar-container {
+    flex: none;
+    width: var(--toc-width);
+  }
+
+  [data-has-sidebar][data-has-toc] .right-sidebar {
+    position: sticky;
+    top: var(--sl-nav-height);
+    height: calc(100vh - var(--sl-nav-height));
+    padding-top: 0;
+    border-inline-start: 1px dashed var(--sl-color-gray-4);
+  }
+
+  [data-has-sidebar][data-has-toc] .right-sidebar-panel .sl-container {
+    width: auto;
+    max-width: none;
+  }
+
+  /* The search box starts where the text starts. */
+  [data-has-sidebar][data-has-toc] header.header > .header {
+    grid-template-columns:
+      minmax(
+        calc(
+          var(--sl-content-inline-start) - var(--sl-nav-gap) +
+            max(
+              0px,
+              (
+                  100% + 2 * var(--sl-nav-pad-x) -
+                    var(--sl-content-inline-start) - var(--pane-width) -
+                    var(--toc-width)
+                ) /
+                2
+            )
+        ),
+        auto
+      )
+      1fr
+      auto;
+  }
+}
