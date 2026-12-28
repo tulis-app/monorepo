@@ -75,4 +75,6 @@ Supports Markdown and MDX docs in English.
 
 [Functional Source License (FSL-1.1-MIT)](LICENSE)
 
+The docs in `docs` are licensed under [CC BY 4.0](docs/LICENSE).
+
 See also the [privacy page](PRIVACY.md).

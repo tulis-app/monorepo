@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#666666">
+<rect width="760" height="400" fill="#ffffff"/>
+<text x="20" y="32" font-size="16" font-weight="600" fill="#191919">Sentences that put the purpose first, by run</text>
+<line x1="64" x2="696" y1="344.0" y2="344.0" stroke="#e7e7e7"/>
+<text x="54" y="348.0" text-anchor="end">50%</text>
+<line x1="64" x2="696" y1="288.0" y2="288.0" stroke="#e7e7e7"/>
+<text x="54" y="292.0" text-anchor="end">60%</text>
+<line x1="64" x2="696" y1="232.0" y2="232.0" stroke="#e7e7e7"/>
+<text x="54" y="236.0" text-anchor="end">70%</text>
+<text x="54" y="180.0" text-anchor="end">80%</text>
+<line x1="64" x2="696" y1="120.0" y2="120.0" stroke="#e7e7e7"/>
+<text x="54" y="124.0" text-anchor="end">90%</text>
+<line x1="64" x2="696" y1="64.0" y2="64.0" stroke="#e7e7e7"/>
+<text x="54" y="68.0" text-anchor="end">100%</text>
+<line x1="64" x2="696" y1="176.0" y2="176.0" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="68" y="167.0">80%: a habit becomes a convention</text>
+<text x="64.0" y="366" text-anchor="middle">1</text>
+<text x="134.2" y="366" text-anchor="middle">2</text>
+<text x="204.4" y="366" text-anchor="middle">3</text>
+<text x="274.7" y="366" text-anchor="middle">4</text>
+<text x="344.9" y="366" text-anchor="middle">5</text>
+<text x="415.1" y="366" text-anchor="middle">6</text>
+<text x="485.3" y="366" text-anchor="middle">7</text>
+<text x="555.6" y="366" text-anchor="middle">8</text>
+<text x="625.8" y="366" text-anchor="middle">9</text>
+<text x="696.0" y="366" text-anchor="middle">10</text>
+<text x="380" y="388" text-anchor="middle">Run</text>
+<polyline fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="64.0,285.8 134.2,274.0 204.4,250.5 274.7,242.6 344.9,234.2 415.1,210.2 485.3,197.8 555.6,136.8 625.8,125.0 696.0,125.0"/>
+<circle cx="64.0" cy="285.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="134.2" cy="274.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="204.4" cy="250.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="274.7" cy="242.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="344.9" cy="234.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="415.1" cy="210.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="485.3" cy="197.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="555.6" cy="136.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="625.8" cy="125.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="696.0" cy="125.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="64.0" y="311.8" text-anchor="start" font-weight="600" fill="#191919">60%</text>
+<text x="708.0" y="130.0" text-anchor="start" font-weight="600" fill="#191919">89%</text>
+</svg>
