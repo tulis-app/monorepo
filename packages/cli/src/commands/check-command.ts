@@ -198,6 +198,7 @@ export async function runCheckCommand(
     files: options.files,
     scope: options.scope,
     base: options.base,
+    skipUnsafe: true,
   });
   const results: PageResult[] = [];
   const historyStatuses = new Set<HistoryStatus>();

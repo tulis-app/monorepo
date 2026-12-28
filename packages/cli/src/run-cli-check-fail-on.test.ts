@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -161,4 +161,29 @@ describe("tulis check --fail-on", () => {
     expect(strict.stdout()).toBe(plain.stdout());
     expect(strict.stderr()).toBe(plain.stderr());
   });
+});
+
+// File links need admin rights on Windows.
+describe("tulis check with a linked page among others", () => {
+  it.skipIf(process.platform === "win32")(
+    "checks the other pages and warns about the link",
+    T,
+    async () => {
+      dismiss({});
+      const link = "docs/guides/link.md";
+      symlinkSync(join(repo.dir, CLEAN), join(repo.dir, link));
+      const args = ["check", CLEAN, link, WORD, "--format", "github"];
+
+      const run = capture(repo.dir);
+      expect(await runCli(args, run.io)).toBe(0);
+      expect(run.stdout()).toMatch(
+        /^::warning file=docs\/guides\/link\.md,title=Tulis%3A page not checked::Not checked: docs\/guides\/link\.md is a link or in a linked folder\.\n::warning file=docs\/guides\/word\.md,/,
+      );
+      expect(run.stdout()).toContain("3 pages: 2 checked, 1 not checked");
+      expect(run.stderr()).not.toContain("link.md");
+
+      const strict = capture(repo.dir);
+      expect(await runCli([...args, "--fail-on", "strong"], strict.io)).toBe(1);
+    },
+  );
 });

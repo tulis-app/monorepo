@@ -5,8 +5,11 @@ import { findHeadingSkip } from "./heading-skip.js";
 import { findIntro } from "./intro.js";
 import { createShapeSectionsExtractor } from "./shape-extractors.js";
 
-function build(text: string): PreparedDoc {
-  const result = prepareDoc(text, "markdown");
+function build(
+  text: string,
+  syntax: "markdown" | "mdx" = "markdown",
+): PreparedDoc {
+  const result = prepareDoc(text, syntax);
   if (result.kind !== "prepared") {
     throw new Error("expected a prepared doc");
   }
@@ -52,6 +55,21 @@ describe("doc shape checks are linear on hostile input", () => {
       },
       probe: { size: 3000, limitMs: 400 },
       sizes: [250, 500, 2000],
+      ...limits,
+    });
+  });
+
+  it("one expression full of comments", () => {
+    expectLinearTime({
+      prepare: (size) => {
+        const doc = build(
+          `# T\n\n{${"/* a */\n// b\n".repeat(size)}}\n\nText.\n`,
+          "mdx",
+        );
+        return () => findIntro({ ...doc });
+      },
+      probe: { size: 3000, limitMs: 100 },
+      sizes: [1000, 3000, 12_000],
       ...limits,
     });
   });

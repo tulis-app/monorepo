@@ -8,7 +8,7 @@ import {
   plainCheckName,
   safeValueText,
 } from "@tulis/pena";
-import { checkSummaryMessage } from "./messages.js";
+import { checkSummaryMessage, safePath } from "./messages.js";
 
 const REWRITE_OPTIONS = { maxLength: 300 };
 
@@ -33,6 +33,20 @@ export function githubCheckMessage(
 /** The suggested sentence and how many docs write it that way. */
 export function githubRewriteMessage(rewrite: string, docs: number): string {
   return `House style: ${toSafeText(rewrite, REWRITE_OPTIONS)} (${checkDocsMessage(docs)})`;
+}
+
+export const GITHUB_SKIPPED_TITLE = "Tulis: page not checked";
+
+/** Why a link or an oddly named page was left unchecked, naming the page. */
+export function githubSkippedMessage(
+  file: string,
+  reason: "link" | "bad-name",
+): string {
+  const why =
+    reason === "link"
+      ? "is a link or in a linked folder"
+      : "has unsafe characters in its name";
+  return `Not checked: ${safePath(file)} ${why}.`;
 }
 
 /**

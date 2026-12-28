@@ -71,10 +71,12 @@ The top of the report says which branch and commit (saved version) Tulis learned
 
 A doc type is a kind of page, such as a guide. The **Doc types** table lists each type and how Tulis knew it. By default, a type with fewer than 5 docs is compared with all your docs. A type with enough docs can also show where it differs from the rest.
 
+A line under the table says how many docs have no doc type. They still count in your overall style.
+
 **Common sections** lists headings that many of your docs share. Tulis never flags a page for leaving one out.
 
 ## What isn't counted
 
 Tulis reads only your docs set. By default that leaves out files such as `README.md` and `CHANGELOG.md`, and folders of translations. To change it, see [Settings](../reference/settings.md).
 
-The section called **Docs Tulis didn't count** lists what Tulis skipped, such as pages that aren't in English. It also says how many docs have no doc type, although those docs do count towards your conventions.
+The section called **Docs Tulis didn't count** lists what Tulis skipped, such as pages that aren't in English.

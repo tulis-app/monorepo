@@ -50,7 +50,7 @@ Each entry of `pages`:
 | `checked`           | boolean        | Whether it was checked                                                                                                                                                                      |
 | `linesChecked`      | string         | `changed`, `new-file`, or `whole-page`. Left out if not checked                                                                                                                             |
 | `wholePageReason`   | string         | Only when the whole page was checked because changed lines couldn't be found: `no-head`, `no-merge-base`, `base-not-a-file`, `base-too-large`, `base-missing-object`, or `too-many-changes` |
-| `notChecked`        | object         | Only when not checked: `reason` (`not-markdown`, `not-in-docs-set`, `too-large`, `skipped`) and `message`                                                                                   |
+| `notChecked`        | object         | Only when not checked: `reason` (`not-markdown`, `not-in-docs-set`, `too-large`, `skipped`, `link`, `bad-name`) and `message`                                                               |
 | `warnings`          | list           | Warnings about the page                                                                                                                                                                     |
 | `docType`           | string or null | The page's doc type                                                                                                                                                                         |
 | `flags`             | list           | The flags, in page order                                                                                                                                                                    |
@@ -115,7 +115,7 @@ A shortened example:
 
 | Field                             | Type                    | Meaning                                                                                                                    |
 | --------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `checked`, `notChecked`           | boolean, object or null | As in `check`                                                                                                              |
+| `checked`, `notChecked`           | boolean, object or null | As in `check`, but never `link` or `bad-name`: those are errors                                                            |
 | `linesChecked`, `wholePageReason` | string or null          | As in `check`                                                                                                              |
 | `docType`                         | string or null          | The page's doc type                                                                                                        |
 | `scope`                           | string                  | `changed` or `file`                                                                                                        |

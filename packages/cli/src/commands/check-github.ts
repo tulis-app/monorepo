@@ -1,11 +1,15 @@
 /**
- * The output of `tulis check --format github`: one workflow command per flag,
- * which GitHub shows as a note on the pull request, then a plain summary line.
+ * The output of `tulis check --format github`: one workflow command per flag
+ * and per page skipped as a link or for its name, which GitHub shows as notes
+ * on the pull request, then a plain summary line.
  * The wording lives in `github-messages.ts`.
  */
+import { toSafeText } from "@tulis/pena";
 import {
+  GITHUB_SKIPPED_TITLE,
   githubCheckMessage,
   githubRewriteMessage,
+  githubSkippedMessage,
   githubSummaryMessage,
   githubTitleMessage,
 } from "../github-messages.js";
@@ -19,6 +23,7 @@ import {
 import {
   flagLevel,
   type CheckReport,
+  type PageResult,
   type ReportedFlag,
 } from "./check-result.js";
 
@@ -68,10 +73,38 @@ function annotation(
   return `::${command} ${properties.join(",")}::${escapeData(safe(messageOf(reported)))}`;
 }
 
+/** Why a page gets a warning of its own; undefined for every other page. */
+function skippedReason({
+  result,
+}: PageResult): "link" | "bad-name" | undefined {
+  if (result.kind !== "not-checked") {
+    return undefined;
+  }
+  const { kind } = result.reason;
+  return kind === "link" || kind === "bad-name" ? kind : undefined;
+}
+
+/** The warning for a page left unchecked. */
+function skippedNote(
+  file: string,
+  reason: "link" | "bad-name",
+  safe: (text: string) => string,
+): string {
+  // A name with unsafe characters is left out: escaping would not remove them.
+  const named =
+    reason === "link" && toSafeText(file, { maxLength: file.length }) === file;
+  const properties = [
+    ...(named ? [`file=${escapeProperty(file)}`] : []),
+    `title=${escapeProperty(GITHUB_SKIPPED_TITLE)}`,
+  ];
+  const message = safe(githubSkippedMessage(file, reason));
+  return `::warning ${properties.join(",")}::${escapeData(message)}`;
+}
+
 /**
- * stdout for --format github: the strong flags of every page, then the hints,
- * then the summary. In GitHub Actions, text inside a note can't hold another
- * command.
+ * stdout for --format github: the pages skipped as links or for their names,
+ * the strong flags of every page, then the hints, then the summary. In GitHub
+ * Actions, text inside a note can't hold another command.
  */
 export function renderCheckGithub(
   report: CheckReport,
@@ -85,23 +118,31 @@ export function renderCheckGithub(
   );
   const strong = flags.filter((f) => flagLevel(f.reported) === "strong");
   const hints = flags.filter((f) => flagLevel(f.reported) === "hint");
+  const skipped = report.pages.flatMap((page) => {
+    const reason = skippedReason(page);
+    return reason === undefined ? [] : [skippedNote(page.file, reason, safe)];
+  });
   const summary = githubSummaryMessage(
     countReport(report),
-    strong.length > NOTES_SHOWN_PER_KIND || hints.length > NOTES_SHOWN_PER_KIND,
+    skipped.length + strong.length > NOTES_SHOWN_PER_KIND ||
+      hints.length > NOTES_SHOWN_PER_KIND,
   );
   const notes = [...strong, ...hints].map(({ file, reported }) =>
     annotation(file, reported, safe),
   );
-  return `${[...notes, summary].join("\n")}\n`;
+  return `${[...skipped, ...notes, summary].join("\n")}\n`;
 }
 
-/** The plain lines for stderr: the warnings, then why pages weren't checked. */
+/**
+ * The plain lines for stderr: the warnings, then why pages weren't checked,
+ * apart from those that have a note of their own.
+ */
 export function githubStderrLines(report: CheckReport): string[] {
   return [
     ...checkReportWarningLines(report),
-    ...report.pages.flatMap(({ file, result }) =>
-      result.kind === "not-checked"
-        ? [pageLineMessage(file, notCheckedMessage(result.reason))]
+    ...report.pages.flatMap((page) =>
+      page.result.kind === "not-checked" && skippedReason(page) === undefined
+        ? [pageLineMessage(page.file, notCheckedMessage(page.result.reason))]
         : [],
     ),
   ];

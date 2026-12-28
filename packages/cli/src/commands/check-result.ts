@@ -88,7 +88,12 @@ export type CheckWarning =
   | { readonly kind: "more-ignore-comments"; readonly count: number };
 
 /** Why the page was not checked. None of these is an error: the exit code stays 0. */
-export type NotCheckedReason = PageNotCheckedReason;
+export type NotCheckedReason =
+  | PageNotCheckedReason
+  /** The page is a link or in a linked folder. It is never followed or read. */
+  | { readonly kind: "link" }
+  /** A name in the page's path holds characters Tulis doesn't accept. */
+  | { readonly kind: "bad-name" };
 
 /** What is the same for every page of one run. */
 export interface RunInfo {

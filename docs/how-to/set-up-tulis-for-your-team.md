@@ -31,9 +31,9 @@ Tulis looks at your repo and writes `.tulis/config.yaml`. For example:
 Saved .tulis/config.yaml
 
   Prod branch   main
-  Docs folder   docs/guides (20 pages)
-  Left out      1 page, in docs/admin
-  Doc types     none found
+  Docs folder   docs (21 pages)
+  Left out      1 page, in blog
+  Doc types     from folders: guides, admin
 
 Wrong? Edit .tulis/config.yaml. Next: tulis report
 ```
@@ -41,13 +41,13 @@ Wrong? Edit .tulis/config.yaml. Next: tulis report
 Tulis looks for these things:
 
 - **Prod branch**, its name for your main branch: the server's default branch, `main`, `master`, or your only branch.
-- **Docs folder**: a folder called `docs`, `doc`, or `documentation` that holds at least half your pages. If nearly all of them are in one folder inside it, Tulis picks that one.
+- **Docs folder**: a folder called `docs`, `doc`, or `documentation` that holds at least half your pages. Inside it, Tulis picks a narrower folder only if that leaves no page out, or if it's another folder with one of those names that holds at least half of them. With no folder of those names, Tulis picks one that holds at least 95% of your pages, if there is one.
 - **Doc types**, the kinds of page: from a field at the top of your pages such as `type`, or from folder names.
 
 Before you share the file, check two lines:
 
 - **Prod branch** must be the branch that holds your published docs. If it isn't, change `prodBranch` in the file.
-- **Docs folder** must hold all your docs, and the ones you'll add later. In the example, it's too narrow: Tulis leaves out `docs/admin`, and any new folder in `docs`. The next section shows how to widen it.
+- **Docs folder** must hold all your docs, and the ones you'll add later. In the example, Tulis leaves out one page in `blog`. If that page is one of your docs, add its folder as the next section shows.
 
 If `.tulis/config.yaml` already exists, `tulis init` changes nothing.
 

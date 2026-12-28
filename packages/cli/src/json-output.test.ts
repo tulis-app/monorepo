@@ -5,6 +5,7 @@ import {
   OUTPUT_SCHEMA_VERSION,
   asksForJson,
   elapsedSince,
+  escapeUnsafeInJson,
   failWithJson,
   printJson,
   printJsonError,
@@ -43,6 +44,32 @@ const HEAD = {
   schemaVersion: OUTPUT_SCHEMA_VERSION,
   tulisVersion: readCliVersion(),
 };
+
+describe("escapeUnsafeInJson", () => {
+  it.each([
+    [0x7f, "\\u007f"],
+    [0x9f, "\\u009f"],
+    [0x61c, "\\u061c"],
+    [0x200e, "\\u200e"],
+    [0x200f, "\\u200f"],
+    [0x2028, "\\u2028"],
+    [0x202e, "\\u202e"],
+    [0x2066, "\\u2066"],
+    [0x2069, "\\u2069"],
+    // The neighbours of each range stay as they are.
+    ...[0x7e, 0xa0, 0x61b, 0x61d, 0x200d, 0x2010, 0x2027, 0x202f].map(
+      (code): [number, string] => [code, String.fromCodePoint(code)],
+    ),
+    [0x2065, String.fromCodePoint(0x2065)],
+    [0x206a, String.fromCodePoint(0x206a)],
+  ])("writes U+%i so that it parses back", (code, written) => {
+    // After a backslash of its own, which must stay a backslash.
+    const value = { [`a\\${String.fromCodePoint(code)}`]: "##[x]" };
+    const json = escapeUnsafeInJson(JSON.stringify(value));
+    expect(json).toBe(`{"a\\\\${written}":"##[x]"}`);
+    expect(JSON.parse(json)).toEqual(value);
+  });
+});
 
 describe("the JSON output helpers", () => {
   it("prints the shared fields before the command's own, on stdout only", () => {

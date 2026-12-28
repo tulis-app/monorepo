@@ -1,4 +1,4 @@
-import { symlinkSync } from "node:fs";
+import { symlinkSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
@@ -46,26 +46,56 @@ describe("tulis check: paths", () => {
   });
 
   it.skipIf(isWindows)(
-    "refuses a link to a file outside the repo and a link to a file inside it",
+    "never follows or reads a link, in or out of the repo",
+    { timeout: 30_000 },
     async () => {
       const repo = await checkRepo();
       const outside = await createTestRepo();
       repos.push(outside);
-      outside.writeFile("secret.md", "# Secret\n");
+      const marker = "MARKER-FROM-OUTSIDE";
+      outside.writeFile("secret.md", `# ${marker}\n\nlogin ${marker}\n`);
+      // Over the size limit: reading even its size would change the reason.
+      truncateSync(join(outside.dir, "secret.md"), 50_000_000);
       symlinkSync(
         join(outside.dir, "secret.md"),
         join(repo.dir, "docs", "out-link.md"),
       );
-      symlinkSync(
-        join(repo.dir, "docs", "guides", "guide-2.md"),
-        join(repo.dir, "docs", "in-link.md"),
-      );
-      for (const link of ["docs/out-link.md", "docs/in-link.md"]) {
+      const guide = "docs/guides/guide-2.md";
+      symlinkSync(join(repo.dir, guide), join(repo.dir, "docs", "in-link.md"));
+      symlinkSync(outside.dir, join(repo.dir, "docs", "folder-link"));
+      const links = [
+        "docs/in-link.md",
+        "docs/out-link.md",
+        "docs/folder-link/secret.md",
+      ];
+      const [first = "", ...others] = links;
+      // Typed order, with the first link typed twice.
+      const args = ["check", first, guide, ...others, `./${first}`];
+
+      for (const format of ["text", "json", "github"]) {
         const run = capture(repo.dir);
-        expect(await runCli(["check", link], run.io)).toBe(2);
-        expect(run.stderr()).toContain("link");
-        expect(run.stdout()).toBe("");
+        expect(await runCli([...args, "--format", format], run.io)).toBe(0);
+        expect(run.stdout() + run.stderr()).not.toContain(marker);
+        expect(run.stdout()).toContain("linked folder");
+        if (format === "json") {
+          const { pages } = JSON.parse(run.stdout()) as {
+            pages: { file: string; notChecked?: { reason: string } }[];
+          };
+          expect(
+            pages.map((page) => [page.file, page.notChecked?.reason]),
+          ).toEqual([
+            [first, "link"],
+            [guide, undefined],
+            ...others.map((file) => [file, "link"]),
+          ]);
+        }
       }
+
+      // A missing page still stops the whole run.
+      const stopped = capture(repo.dir);
+      expect(await runCli([...args, "docs/gone.md"], stopped.io)).toBe(2);
+      expect(stopped.stdout()).toBe("");
+      expect(stopped.stderr()).toContain("docs/gone.md");
     },
   );
 
@@ -109,7 +139,7 @@ describe("tulis check: text from the repo", () => {
   });
 
   it.skipIf(isWindows)(
-    "refuses a page name with ESC and prints it without the raw character",
+    "skips a page name with ESC and prints it without the raw character",
     async () => {
       const repo = await checkRepo();
       const name = `docs/guides/a${ESC}[31mb.md`;
@@ -118,10 +148,11 @@ describe("tulis check: text from the repo", () => {
         files: { [name]: checkPageText("login") },
       });
       const run = capture(repo.dir);
-      expect(await runCli(["check", name], run.io)).toBe(2);
-      expect(run.stderr()).toContain("a?[31mb.md");
+      expect(await runCli(["check", name], run.io)).toBe(0);
+      expect(run.stdout()).toBe(
+        "docs/guides/a?[31mb.md\nNot checked: unsafe characters in its name.\n",
+      );
       expect(run.stderr()).not.toContain(ESC);
-      expect(run.stdout()).toBe("");
     },
   );
 });

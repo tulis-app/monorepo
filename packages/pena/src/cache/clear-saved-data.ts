@@ -1,11 +1,11 @@
 import { rmdir } from "node:fs/promises";
 import { join } from "node:path";
+import { retryWhileLocked } from "../paths/retry-locked.js";
 import {
   isTempFileName,
   listFolder,
   removeFile,
   removeFolderTree,
-  retryWhileLocked,
 } from "../paths/safe-file.js";
 import {
   errorCode,
@@ -32,9 +32,7 @@ const SAVED_FOLDER = "tulis";
 
 /** A link at `path` or on the way to it throws. */
 async function exists(root: string, path: RelativePath): Promise<boolean> {
-  const found = await retryWhileLocked(() =>
-    resolveForRead(root, path, { allowLinks: false }),
-  );
+  const found = await resolveForRead(root, path, { allowLinks: false });
   return found !== undefined;
 }
 

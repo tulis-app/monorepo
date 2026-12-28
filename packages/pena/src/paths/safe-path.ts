@@ -1,5 +1,6 @@
 import { lstat, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
+import { retryWhileLocked } from "./retry-locked.js";
 
 /** A path below a root, one name per element. */
 export type RelativePath = readonly string[];
@@ -120,7 +121,7 @@ export async function resolveForRead(
   if (options.allowLinks) {
     let real: string;
     try {
-      real = await realpath(join(realRoot, ...path));
+      real = await retryWhileLocked(() => realpath(join(realRoot, ...path)));
     } catch (error) {
       if (isMissingError(error)) {
         return undefined;
@@ -133,22 +134,26 @@ export async function resolveForRead(
     return real;
   }
 
-  let current = realRoot;
-  for (const name of path) {
-    current = join(current, name);
-    try {
-      const info = await lstat(current);
-      if (info.isSymbolicLink()) {
-        throw new SafePathError("link-refused");
+  // Only looks, so the whole walk runs again after a wait: a name checked
+  // before the wait may be a link by now.
+  return retryWhileLocked(async () => {
+    let current = realRoot;
+    for (const name of path) {
+      current = join(current, name);
+      try {
+        const info = await lstat(current);
+        if (info.isSymbolicLink()) {
+          throw new SafePathError("link-refused");
+        }
+      } catch (error) {
+        if (isMissingError(error)) {
+          return undefined;
+        }
+        throw error;
       }
-    } catch (error) {
-      if (isMissingError(error)) {
-        return undefined;
-      }
-      throw error;
     }
-  }
-  return current;
+    return current;
+  });
 }
 
 /**

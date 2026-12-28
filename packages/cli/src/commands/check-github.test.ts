@@ -109,6 +109,39 @@ describe("renderCheckGithub", () => {
     ]);
   });
 
+  it("warns about each skipped page before the flags", () => {
+    const skipped = (file: string, kind: "link" | "bad-name"): PageResult => ({
+      file,
+      warnings: [],
+      result: { kind: "not-checked", reason: { kind } },
+    });
+    const title = "title=Tulis%3A page not checked::Not checked:";
+    const lines = render([
+      page("a.md", [flag("strong", 1)]),
+      skipped("docs/a,b.md", "link"),
+      skipped("x%0A.md", "bad-name"),
+      skipped(`y${String.fromCodePoint(0x202e)}.md`, "link"),
+    ]);
+    expect(lines.slice(0, 3)).toEqual([
+      `::warning file=docs/a%2Cb.md,${title} docs/a,b.md is a link or in a linked folder.`,
+      `::warning ${title} x%250A.md has unsafe characters in its name.`,
+      `::warning ${title} y?.md is a link or in a linked folder.`,
+    ]);
+    expect(lines.slice(4)).toEqual([
+      "4 pages: 1 checked, 3 not checked, 1 flag (1 strong)",
+      "",
+    ]);
+    // In Actions the message breaks an old-style command; the path stays true.
+    expect(render([skipped("##[g].md", "link")], true)[0]).toBe(
+      `::warning file=##[g].md,${title} ## [g].md is a link or in a linked folder.`,
+    );
+    // Their warnings count towards what GitHub shows.
+    const strong = Array.from({ length: 10 }, (_, i) => flag("strong", i + 1));
+    expect(
+      render([page("a.md", strong), skipped("l.md", "link")]).at(-2),
+    ).toContain(LIMIT);
+  });
+
   it("leaves out the columns of a flag over several lines", () => {
     expect(render([page("a.md", [flag("hint", 4, { endLine: 6 })])])[0]).toBe(
       `::notice file=a.md,line=4,endLine=6,title=Tulis%3A Wording%3A Sign in (term.sign-in)::${MESSAGE}`,

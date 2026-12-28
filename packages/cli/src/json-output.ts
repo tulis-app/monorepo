@@ -27,10 +27,31 @@ export function elapsedSince(startedAt: number): number {
   return Math.round(performance.now() - startedAt);
 }
 
-/** Writes JSON text to stdout. In GitHub Actions, nothing in it can be read as a command. */
+/**
+ * DEL, C1 and bidi control characters and the two Unicode line breaks:
+ * JSON.stringify leaves them as they are, and a terminal can act on them.
+ */
+const LEFT_RAW = /[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
+
+/**
+ * The same JSON value with those characters written as \uXXXX. In JSON text
+ * they can only be inside a string, where both forms mean the same.
+ */
+export function escapeUnsafeInJson(json: string): string {
+  return json.replace(
+    LEFT_RAW,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+/**
+ * Writes JSON text to stdout, safe for a terminal. In GitHub Actions, nothing
+ * in it can be read as a command.
+ */
 export function writeJsonText(io: CliIo, json: string): void {
+  const safe = escapeUnsafeInJson(json);
   io.stdout.write(
-    inGitHubActions(io.env) ? escapeLogCommandsInJson(json) : json,
+    inGitHubActions(io.env) ? escapeLogCommandsInJson(safe) : safe,
   );
 }
 
