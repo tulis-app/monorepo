@@ -73,6 +73,21 @@ const saves = vi.hoisted((): { error: Error | undefined } => ({
   error: undefined,
 }));
 
+/** What each real thread would have been started with. */
+const threads = vi.hoisted((): { options: unknown[] } => ({ options: [] }));
+
+// Only the packed starter makes a thread here: other tests pass their own.
+vi.mock("node:worker_threads", () => ({
+  Worker: class {
+    readonly on = vi.fn();
+    readonly postMessage = vi.fn();
+    readonly terminate = () => Promise.resolve(0);
+    constructor(...args: unknown[]) {
+      threads.options.push(args[1]);
+    }
+  },
+}));
+
 vi.mock("./engine-host.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("./engine-host.js")>();
   const createEngineHost: typeof original.createEngineHost = (options) => {
@@ -582,6 +597,25 @@ describe("in a trusted folder", () => {
     expect(workers[0]?.folders).toEqual(
       ["docs", "two", "three"].map((name) => resolve(name)),
     );
+  });
+
+  it("starts the packed worker with little room for short-lived memory", async () => {
+    const subscriptions: Disposable[] = [];
+    started.push(subscriptions);
+    activate({
+      subscriptions,
+      extension: { packageJSON: {} },
+      extensionUri: EXTENSION_URI,
+      workspaceState: createMemento(),
+    });
+    await settle();
+    // No other limit: one on long-lived memory could crash on a big repo.
+    expect(threads.options).toEqual([
+      {
+        workerData: { gitPath: undefined },
+        resourceLimits: { maxYoungGenerationSizeMb: 12 },
+      },
+    ]);
   });
 
   it("starts no worker with no folders", async () => {

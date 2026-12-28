@@ -105,6 +105,24 @@ describe("hashVariantGroups", () => {
 });
 
 describe("createCacheKey", () => {
+  it("works out the hash once for a frozen list", () => {
+    let reads = 0;
+    const counted: VariantGroup = {
+      get id() {
+        reads += 1;
+        return "b";
+      },
+      kind: "verb-noun",
+      noun: "login",
+      verb: "log in",
+      source: "seed",
+    };
+    const frozen = Object.freeze([counted]);
+    const first = createCacheKey(frozen);
+    expect(createCacheKey(frozen)).toEqual(first);
+    expect(reads).toBe(1);
+  });
+
   it("uses both constants and the hash", () => {
     expect(createCacheKey(groups)).toEqual({
       formatVersion: CACHE_FORMAT_VERSION,

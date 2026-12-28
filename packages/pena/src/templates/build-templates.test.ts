@@ -27,6 +27,22 @@ function build(text: string, groups: readonly VariantGroup[] = []) {
   return buildTemplates(preparedDoc(text), createTemplateTerms(groups));
 }
 
+describe("createTemplateTerms", () => {
+  it("reuses frozen terms for a frozen list", () => {
+    const frozen = Object.freeze([signIn]);
+    const terms = createTemplateTerms(frozen);
+    expect(createTemplateTerms(frozen)).toBe(terms);
+    for (const part of [
+      terms,
+      terms.matcher,
+      terms.placeholders,
+      terms.groupIds,
+    ]) {
+      expect(Object.isFrozen(part)).toBe(true);
+    }
+  });
+});
+
 describe("buildTemplates", () => {
   it("masks a group match and records the capitalised words", () => {
     // "To" is 0 to 2; "To begin, {SIGN_IN} to the " is 27 long, so "SAP" is 27 to 30.

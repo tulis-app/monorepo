@@ -3,6 +3,14 @@ import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 
+/**
+ * The editor starts its worker with these, so the speed test does too. This is
+ * a copy of packages/vscode/src/worker/worker-limits.ts, which scripts can't
+ * import. The test "start the worker with the same memory limits as the speed
+ * test" in scripts/extension/bundle.test.ts fails when the two differ.
+ */
+export const WORKER_LIMITS = Object.freeze({ maxYoungGenerationSizeMb: 12 });
+
 /** Every request rejects when the worker crashes, stops or says it failed. */
 export interface EditorWorker {
   /** Learns the folder. Resolves with the number of docs read. */
@@ -104,6 +112,7 @@ export function startEditorWorker(bundlePath: string): EditorWorker {
   requireBundle(bundlePath);
   const worker = new Worker(pathToFileURL(bundlePath), {
     workerData: { gitPath: undefined },
+    resourceLimits: WORKER_LIMITS,
   });
   const waiting = new Map<number, Waiting>();
   let lastId = 0;

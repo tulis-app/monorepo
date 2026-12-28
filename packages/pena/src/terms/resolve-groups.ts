@@ -117,8 +117,15 @@ export function resolveVariantGroups(
     .map((preference) => preference.id)
     .filter((id) => !usedPreferences.has(id));
   const preferenceErrors = inFileOrder(team.seedPreferences, errorById);
+  // Hand back the same list when the team changes nothing, so work built from
+  // it can be reused. An unfrozen list could be changed by its owner.
+  const unchanged =
+    team.groups.length === 0 &&
+    team.disabled.length === 0 &&
+    team.seedPreferences.length === 0 &&
+    Object.isFrozen(seeds);
   return {
-    groups: Object.freeze(groups),
+    groups: unchanged ? seeds : Object.freeze(groups),
     unmatchedDisabled: Object.freeze(unmatchedDisabled),
     preferenceErrors: Object.freeze(preferenceErrors),
     unusedPreferences: Object.freeze(unusedPreferences),

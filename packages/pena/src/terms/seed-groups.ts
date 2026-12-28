@@ -125,11 +125,26 @@ export function parseSeedGroups(text: string): readonly VariantGroup[] {
   );
 }
 
-/** Reads packages/pena/seeds/variants.yaml and calls parseSeedGroups. */
-export async function loadSeedGroups(): Promise<readonly VariantGroup[]> {
+async function readSeedGroups(): Promise<readonly VariantGroup[]> {
   const text = await readFile(
     new URL("../../seeds/variants.yaml", import.meta.url),
     "utf8",
   );
   return parseSeedGroups(text);
+}
+
+let shipped: Promise<readonly VariantGroup[]> | undefined;
+
+/**
+ * The groups in packages/pena/seeds/variants.yaml. The list ships with the
+ * package and does not change while it runs, so it is read once and every
+ * caller shares it: reading it again for each page check is slow and uses a
+ * lot of memory. A failed read is not kept.
+ */
+export function loadSeedGroups(): Promise<readonly VariantGroup[]> {
+  shipped ??= readSeedGroups().catch((error: unknown) => {
+    shipped = undefined;
+    throw error;
+  });
+  return shipped;
 }

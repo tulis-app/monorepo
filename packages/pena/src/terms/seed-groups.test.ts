@@ -1,13 +1,17 @@
 import { readFileSync } from "node:fs";
 import { MAX_VARIANTS_BYTES } from "../config/load-variants.js";
 import type { VariantGroup } from "../config/variants-types.js";
-import { describe, expect, it } from "vitest";
+import { prepareDoc } from "../prepare/prepare-doc.js";
+import type * as FsPromises from "node:fs/promises";
+import { describe, expect, it, vi } from "vitest";
 import {
   SeedListError,
   loadSeedGroups,
   parseSeedGroups,
 } from "./seed-groups.js";
+import { createTermMatcher } from "./term-matcher.js";
 import { termKey } from "./term-key.js";
+import { inflectedForms } from "./word-forms.js";
 
 const PREFIX = "The built-in seed list is invalid: ";
 const fixture = readFileSync(
@@ -34,10 +38,37 @@ function wordsOf(group: VariantGroup): string[] {
 }
 
 describe("loadSeedGroups", () => {
-  it("loads a frozen list of at least 50 groups", async () => {
+  it("loads a frozen list of exactly 1,000 groups", async () => {
     const groups = await loadSeedGroups();
     expect(Object.isFrozen(groups)).toBe(true);
-    expect(groups.length).toBeGreaterThanOrEqual(50);
+    expect(groups).toHaveLength(1000);
+    // The list is shared by every caller, so its word lists are frozen too.
+    expect(
+      groups.every((g) => g.kind !== "synonym" || Object.isFrozen(g.variants)),
+    ).toBe(true);
+  });
+
+  it("reads the list once, shares it, and tries again after a failure", async () => {
+    const real = await vi.importActual<typeof FsPromises>("node:fs/promises");
+    const readFile = vi
+      .fn(real.readFile)
+      .mockRejectedValueOnce(new Error("disk busy"));
+    vi.doMock("node:fs/promises", () => ({ ...real, readFile }));
+    vi.resetModules();
+    try {
+      const fresh = await import("./seed-groups.js");
+      await expect(fresh.loadSeedGroups()).rejects.toThrow("disk busy");
+      const [first, second] = await Promise.all([
+        fresh.loadSeedGroups(),
+        fresh.loadSeedGroups(),
+      ]);
+      expect(second).toBe(first);
+      expect(await fresh.loadSeedGroups()).toBe(first);
+      expect(readFile).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.doUnmock("node:fs/promises");
+      vi.resetModules();
+    }
   });
 
   it("gives every group source seed and a unique id", async () => {
@@ -47,12 +78,17 @@ describe("loadSeedGroups", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("keeps each word in one group only", async () => {
+  it("keeps each word and its forms in one group only", async () => {
     const groups = await loadSeedGroups();
     const owner = new Map<string, string>();
     const clashes: string[] = [];
     for (const group of groups) {
-      for (const key of new Set(wordsOf(group).map(termKey))) {
+      // "predefine" also matches "predefined", so another group can't have it.
+      const forms = wordsOf(group).flatMap((word) => [
+        word,
+        ...inflectedForms(word),
+      ]);
+      for (const key of new Set(forms.map(termKey))) {
         const first = owner.get(key);
         if (first !== undefined) {
           clashes.push(`${key} in ${first} and ${group.id}`);
@@ -73,6 +109,37 @@ describe("loadSeedGroups", () => {
       noun: "login",
       verb: "log in",
     });
+  });
+
+  it("finds British spellings and three-word phrases", async () => {
+    const groups = await loadSeedGroups();
+    const matcher = createTermMatcher(
+      groups.flatMap((group, index) =>
+        group.kind === "synonym"
+          ? group.variants.map((text) => ({ text, group: index }))
+          : [],
+      ),
+    );
+    const doc = prepareDoc(
+      "The behavior and behaviour stay up-to-date and up to date.",
+      "markdown",
+    );
+    if (doc.kind !== "prepared") {
+      throw new Error("expected a prepared doc");
+    }
+    const sentence = doc.blocks[0]?.sentences[0];
+    if (sentence === undefined) {
+      throw new Error("expected a sentence");
+    }
+    const found = matcher
+      .find(sentence, doc.parsed.source)
+      .map((match) => [groups[match.group]?.id, match.value]);
+    expect(found).toEqual([
+      ["behavior", "behavior"],
+      ["behavior", "behaviour"],
+      ["up-to-date", "up-to-date"],
+      ["up-to-date", "up to date"],
+    ]);
   });
 });
 

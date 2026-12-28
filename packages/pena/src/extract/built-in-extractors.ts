@@ -17,10 +17,11 @@ import {
   createShapeIntroExtractor,
   createShapeSectionsExtractor,
 } from "../doc-shape/shape-extractors.js";
+import { keepForFrozenList } from "../terms/keep-for-frozen-list.js";
 import { createSynonymExtractor } from "../terms/synonym-extractor.js";
 import { createVerbNounExtractor } from "../terms/verb-noun-extractor.js";
 import { createUiFormatExtractor } from "../ui-labels/ui-format-extractor.js";
-import type { Extractor } from "./extractor.js";
+import type { Extractor, SentenceExtractor } from "./extractor.js";
 
 export interface BuiltInExtractorOptions {
   /** Resolved variant groups (seeds merged with the team's file). */
@@ -29,13 +30,20 @@ export interface BuiltInExtractorOptions {
   readonly properNouns?: ReadonlySet<string>;
 }
 
+/** The two word extractors for these groups, kept for a frozen list. */
+const termExtractors = keepForFrozenList(
+  (groups: readonly VariantGroup[]): readonly SentenceExtractor[] => [
+    Object.freeze(createSynonymExtractor(groups)),
+    Object.freeze(createVerbNounExtractor(groups)),
+  ],
+);
+
 /** Every built-in extractor, in a fixed order. Later sessions add theirs here. */
 export function createBuiltInExtractors(
   options: BuiltInExtractorOptions,
 ): readonly Extractor[] {
   return [
-    createSynonymExtractor(options.groups),
-    createVerbNounExtractor(options.groups),
+    ...termExtractors(options.groups),
     createPurposeClauseExtractor(),
     createHeadingCaseExtractor(
       options.properNouns === undefined

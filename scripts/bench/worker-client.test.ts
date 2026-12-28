@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createStandIns } from "./stand-in-worker.ts";
-import { startEditorWorker, type EditorWorker } from "./worker-client.ts";
+import {
+  startEditorWorker,
+  WORKER_LIMITS,
+  type EditorWorker,
+} from "./worker-client.ts";
 
 const standIns = createStandIns();
 const workers: EditorWorker[] = [];
@@ -23,6 +27,17 @@ describe("startEditorWorker", () => {
   it("says to build the extension when the bundle is missing", () => {
     expect(() => startEditorWorker("/no/such/editor-worker.js")).toThrow(
       "Run pnpm build:extension first.",
+    );
+  });
+
+  it("starts the worker with its memory limits", async () => {
+    const worker = start(`
+      const threads = process.getBuiltinModule("node:worker_threads");
+      const docs = threads.resourceLimits.maxYoungGenerationSizeMb;
+      port.postMessage({ id: message.id, outcome: { kind: "indexed", docs } });
+    `);
+    expect(await worker.index("/f")).toBe(
+      WORKER_LIMITS.maxYoungGenerationSizeMb,
     );
   });
 
