@@ -1,0 +1,4 @@
+version: 1
+prodBranch: main
+include:
+  - "docs/**/*.md"
