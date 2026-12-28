@@ -13,9 +13,14 @@ const USES_LINE = /^(?:- +)?uses:(.*)$/;
 const PINNED_VALUE =
   /^(["']?)[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}\1(?: +#.*)?$/;
 
-const WRITE_VALUE = /^(?:- +)?[A-Za-z0-9_-]+: +(["']?)write\1(?: +#.*)?$/;
-// Catches write-all and one-line maps such as `permissions: { contents: write }`.
-const PERMISSIONS_WITH_WRITE = /^(?:- +)?permissions:[^#]*\bwrite/;
+// YAML can write a permission in many ways (quotes, one line, several lines, an
+// anchor), so the word itself is refused wherever it stands outside a comment.
+const WRITE_WORD = /\bwrite\b/i;
+// A comment after a value. A # after a quote may be text, so it is not cut off.
+const END_COMMENT = /^([^"'#]*)[ \t]#.*$/;
+// Text that spells a word another way ("wr\x69te", or a \ that joins two lines),
+// or that this check and GitHub could read differently.
+const HIDES_TEXT = /\\[xuU]|: *"[^"]*\\$|[^\t -~]/;
 
 const TOP_LEVEL_BLOCK = /^permissions: *(?:#.*)?$/;
 const TOP_LEVEL_READ_ALL = /^permissions: +(?:read-all|\{\})(?: +#.*)? *$/;
@@ -112,9 +117,12 @@ export function findUnpinnedActions(text: string): WorkflowFinding[] {
 
 export function findWritePermissions(text: string): WorkflowFinding[] {
   const findings: WorkflowFinding[] = [];
-  splitLines(text).forEach((raw, index) => {
+  text.split(/\r?\n/).forEach((raw, index) => {
     const trimmed = raw.trim();
-    if (WRITE_VALUE.test(trimmed) || PERMISSIONS_WITH_WRITE.test(trimmed)) {
+    const value = trimmed.startsWith("#")
+      ? ""
+      : trimmed.replace(END_COMMENT, "$1");
+    if (WRITE_WORD.test(value) || HIDES_TEXT.test(raw)) {
       findings.push({ line: index + 1, text: trimmed });
     }
   });
@@ -618,4 +626,126 @@ export function findWindowsSmokeProblems(
   engines: string,
 ): string[] {
   return findSmokeJobProblems(WINDOWS_SMOKE, text, engines);
+}
+
+// How the website is built and checked, for a pull request and for publishing.
+const WEBSITE_STEPS: readonly string[] = [
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 10",
+  "    env:",
+  '      ASTRO_TELEMETRY_DISABLED: "1"',
+  "    steps:",
+  "      - name: Check out the code",
+  "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+  "        with:",
+  "          persist-credentials: false",
+  "      - name: Set up pnpm (version from package.json)",
+  "        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
+  "      - name: Set up Node (version from .node-version)",
+  "        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+  "        with:",
+  "          node-version-file: .node-version",
+  "          check-latest: true",
+  "          package-manager-cache: false",
+  "      - name: Install the website's dependencies",
+  "        working-directory: site",
+  "        run: pnpm install --frozen-lockfile",
+  "      - name: Build the website",
+  "        working-directory: site",
+  "        run: pnpm build",
+  "      - name: Audit the website's dependencies",
+  "        working-directory: site",
+  "        run: pnpm audit --audit-level high",
+];
+
+/**
+ * Why the website's job might be skipped, or pass although a command in it
+ * failed: it must hold these lines and no others.
+ */
+export function findWebsiteProblems(text: string): string[] {
+  const lines = codeLines(text);
+  const job = findJob(lines, "Website");
+  if (job === null) return ['no job named "Website"'];
+  const expected = ["    name: Website", ...WEBSITE_STEPS].join("\n");
+  return [
+    ...findFileOverrides(lines),
+    ...(job.map((line) => line.trimEnd()).join("\n") === expected
+      ? []
+      : [`the website job must be exactly:\n${expected}`]),
+  ];
+}
+
+// The one workflow that may write: it publishes the website.
+export const PUBLISH_FILE = "publish-site.yml";
+
+// The whole file, comments and blank lines left out. Its only trigger is a
+// person, the build runs only on main, and the one job that may write holds one
+// step and runs no code from the repo.
+const PUBLISH_WORKFLOW: readonly string[] = [
+  "name: Publish the website",
+  "on:",
+  "  workflow_dispatch:",
+  "permissions:",
+  "  contents: read",
+  "concurrency:",
+  "  group: pages",
+  "  cancel-in-progress: false",
+  "jobs:",
+  "  build:",
+  "    name: Build the website",
+  "    if: github.ref == 'refs/heads/main'",
+  ...WEBSITE_STEPS,
+  "      - name: Keep the built website for publishing",
+  "        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1",
+  "        with:",
+  "          path: site/dist",
+  "  publish:",
+  "    name: Publish",
+  "    needs: build",
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 10",
+  "    permissions:",
+  "      pages: write",
+  "      id-token: write",
+  "    environment:",
+  "      name: github-pages",
+  "      url: ${{ steps.deployment.outputs.page_url }}",
+  "    steps:",
+  "      - name: Publish to GitHub Pages",
+  "        id: deployment",
+  "        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1",
+];
+
+/** Why the publishing workflow is not exactly the one that was reviewed. */
+export function findPublishProblems(text: string): string[] {
+  // A character that GitHub may read as a new line, or not, could hide a line.
+  if (/[^\n -~]/.test(text.replaceAll("\r\n", "\n"))) {
+    return [`${PUBLISH_FILE} may hold only plain ASCII text, and no tabs.`];
+  }
+  const lines = codeLines(text).map((line) => line.trimEnd());
+  const length = Math.max(lines.length, PUBLISH_WORKFLOW.length);
+  for (let at = 0; at < length; at += 1) {
+    if (lines[at] === PUBLISH_WORKFLOW[at]) continue;
+    return [
+      `${PUBLISH_FILE} is not as reviewed: expected ` +
+        `"${PUBLISH_WORKFLOW[at]?.trim() ?? "no more lines"}", found ` +
+        `"${lines[at]?.trim() ?? "no more lines"}". Put the line back, or ` +
+        "change PUBLISH_WORKFLOW in tests/ci/workflow-rules.ts in the same " +
+        "change, so that a person reviews it.",
+    ];
+  }
+  return [];
+}
+
+/**
+ * Write permissions a workflow may not have. The publishing workflow may have
+ * those of its publish job, and only while the whole file is as reviewed.
+ */
+export function findForbiddenWrites(
+  file: string,
+  text: string,
+): WorkflowFinding[] {
+  return file === PUBLISH_FILE && findPublishProblems(text).length === 0
+    ? []
+    : findWritePermissions(text);
 }

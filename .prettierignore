@@ -8,3 +8,9 @@ packages/pena/src/prepare/fixtures/
 packages/pena/src/report/__snapshots__/
 scripts/snapshots/approved/
 scripts/demo/demo-page.md
+site/.astro/
+site/public/academy/
+site/public/llms.txt
+site/public/llms-full.txt
+site/src/content/docs/academy/
+site/src/generated/

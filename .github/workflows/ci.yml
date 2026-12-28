@@ -69,6 +69,36 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # The website needs a newer Node 22 than a runner may already hold.
+      - name: Set up Node (version from .node-version)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          check-latest: true
+          package-manager-cache: false
+      - name: Install the website's dependencies
+        working-directory: site
+        run: pnpm install --frozen-lockfile
+      - name: Build the website
+        working-directory: site
+        run: pnpm build
+      - name: Audit the website's dependencies
+        working-directory: site
+        run: pnpm audit --audit-level high
+
   snapshots:
     # Linux only: the corpus snapshots are the same on every system, and
     # fetching and checking six docs repos three times would only be slow.

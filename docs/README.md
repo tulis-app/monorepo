@@ -59,6 +59,10 @@ Each lesson takes about 10 minutes, with a small practice repo.
 - [JSON output](reference/json-output.md)
 - [Exit and error codes](reference/exit-and-error-codes.md)
 
+## Miscellaneous
+
+- [Sakura](miscellaneous/sakura.md)
+
 ---
 
 These docs are licensed under [CC BY 4.0](LICENSE). Tulis itself has [its own licence](../LICENSE). To see what Tulis reads and saves, read the [privacy page](../PRIVACY.md).

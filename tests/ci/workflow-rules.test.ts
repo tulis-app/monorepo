@@ -75,6 +75,12 @@ describe("findWritePermissions", () => {
     "contents: write # needed for release",
     "permissions: { contents: write }",
     "permissions: {contents: read, issues: write}",
+    '"contents": write',
+    "write }",
+    '{ "a #": none, contents: write }',
+    String.raw`contents: "wr\x69te"`,
+    'contents: "wri\\',
+    `{ a:${String.fromCodePoint(0xa0)}b }`,
   ];
   for (const line of bad) {
     it(`flags ${line}`, () => {

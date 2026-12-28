@@ -18,3 +18,11 @@ CLAUDE.md
 # OS and editor clutter
 .DS_Store
 *.log
+
+# Website files made from docs/ by the site build
+site/.astro/
+site/public/academy/
+site/public/llms.txt
+site/public/llms-full.txt
+site/src/content/docs/academy/
+site/src/generated/
