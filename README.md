@@ -32,13 +32,15 @@ Run `tulis report` in your docs repo for a short summary of your house style, or
 - `tulis init` finds your prod branch, docs folder and doc types and saves them in `.tulis/config.yaml`, which you can share with your team.
 - `tulis clean` clears what Tulis saved on this computer, and `--all` clears the stats too. Run `tulis clean --all` in each repo before you uninstall Tulis.
 
-What Tulis saves for itself is inside the repo's `.git` folder.
+What Tulis learns from your docs is saved inside the repo's `.git` folder. The [privacy page](PRIVACY.md) lists everything it saves.
 
 ## Private by design
 
 - Runs on your own machine, reading your local git checkout.
-- No server, no account, no network calls. Your docs never leave your computer.
+- No server, no account, no network calls. Tulis never sends your docs anywhere.
 - No AI: Tulis counts and compares, so the same docs always give the same answer.
+
+The [privacy page](PRIVACY.md) says what Tulis reads and saves.
 
 ## How often it's right
 
@@ -71,10 +73,6 @@ Supports Markdown and MDX docs in English.
 
 ## Licence
 
-The code and the word list are under the [Functional Source License](LICENSE) (FSL-1.1-MIT).
+[Functional Source License (FSL-1.1-MIT)](LICENSE)
 
-- **You can** read, use, change and share Tulis for free, including inside your company and in paid work for clients.
-- **You can't** sell it, or a changed copy of it, as a product or service that competes with Tulis.
-- **After two years,** each version becomes available under the MIT licence.
-
-This is a summary; the [licence text](LICENSE) is what counts. Everything up to commit `7cffa80` was published under MIT and stays available under MIT.
+See also the [privacy page](PRIVACY.md).
