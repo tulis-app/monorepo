@@ -520,6 +520,12 @@ describe("renderCheckText for pages that were not checked", () => {
     expect(text({ kind: "too-large", size: 2_500_000, limit: 1_048_576 })).toBe(
       "docs/guides/sso.md\nNot checked: 2.4 MB, over the 1 MB limit (maxFileSize in .tulis/config.yaml).\n",
     );
+    expect(text({ kind: "link" })).toBe(
+      "docs/guides/sso.md\nNot checked: it's a link or in a linked folder.\n",
+    );
+    expect(text({ kind: "bad-name" })).toBe(
+      "docs/guides/sso.md\nNot checked: unsafe characters in its name.\n",
+    );
   });
 
   it("paints only the path on a terminal", () => {
@@ -923,6 +929,8 @@ describe("renderCheckJson", () => {
     expect(reasonOf({ kind: "too-large", size: 5, limit: 4 })).toBe(
       "too-large",
     );
+    expect(reasonOf({ kind: "link" })).toBe("link");
+    expect(reasonOf({ kind: "bad-name" })).toBe("bad-name");
   });
 
   it("keeps __proto__ and constructor as ordinary count keys", () => {

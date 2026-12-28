@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -149,6 +149,43 @@ describe("text from the repo in GitHub Actions logs", () => {
     const plain = await tulis(checkArgs("github"), "");
     expect(plain.run.stdout()).toContain('"##[warning]100%25" docs)');
   });
+
+  it.skipIf(onWindows)(
+    "can't run a command from the name of a skipped page",
+    T,
+    async () => {
+      const bidi = String.fromCodePoint(0x202e);
+      const escape = String.fromCodePoint(0x1b);
+      const odd = `::set-output%0A\n::warning::${escape}${bidi}.md`;
+      const link = "::error::,link%0A.md";
+      repo.writeFile(odd, "x\n");
+      symlinkSync(join(repo.dir, OTHER), join(repo.dir, link));
+      for (const format of ["text", "json", "github"]) {
+        const { code, run } = await tulis([
+          "check",
+          "--format",
+          format,
+          "--",
+          odd,
+          link,
+        ]);
+        expect(code).toBe(0);
+        const names = commandsOf(run).map((command) => command.name);
+        expect(names).toEqual(
+          format === "github" ? ["warning", "warning"] : [],
+        );
+        expect(run.stdout() + run.stderr()).not.toContain(escape);
+        expect(run.stdout() + run.stderr()).not.toContain(bidi);
+        if (format === "json") {
+          // Written as an escape, and the same name once parsed.
+          const { pages } = JSON.parse(run.stdout()) as {
+            pages: { file: string }[];
+          };
+          expect(pages[0]?.file).toBe(odd);
+        }
+      }
+    },
+  );
 
   it(
     "can't run a command from the path of a page fix can't check",

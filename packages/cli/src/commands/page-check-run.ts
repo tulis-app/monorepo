@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import {
   checkSessionPage,
   openPageCheckSession,
@@ -74,23 +74,54 @@ export type ReadPage = Extract<
   { kind: "read" | "too-large" }
 >;
 
+/** A page that is left unchecked without stopping the run. */
+export interface SkippedPage {
+  readonly kind: "skipped";
+  readonly reason: "link" | "bad-name";
+  /** As for a read page, or the argument as typed when it has no repo path. */
+  readonly path: string;
+}
+
+/**
+ * The repo path of a page that was not read, worked out from the names alone:
+ * nothing on disk is looked at, so a link is never followed.
+ */
+function typedRepoPath(root: string, cwd: string, typed: string): string {
+  const inside = relative(root, resolve(cwd, typed));
+  const outside =
+    inside === "" ||
+    inside === ".." ||
+    inside.startsWith(`..${sep}`) ||
+    isAbsolute(inside);
+  return outside ? typed : inside.split(sep).join("/");
+}
+
 /** @throws CheckFileError when the page cannot be used at all. */
 async function readPage(
   repo: RepoContext,
   cwd: string,
   typed: string,
-): Promise<ReadPage> {
+  skipUnsafe: boolean,
+): Promise<ReadPage | SkippedPage> {
   const read = await readPageFile({
     repoRoot: repo.root,
     absolutePath: resolve(cwd, typed),
     maxFileSize: repo.config.maxFileSize,
   });
   switch (read.kind) {
+    case "link":
+    case "bad-name":
+      if (skipUnsafe) {
+        return {
+          kind: "skipped",
+          reason: read.kind,
+          path: typedRepoPath(repo.root, cwd, typed),
+        };
+      }
+      throw new CheckFileError(read.kind, typed);
     case "missing":
     case "not-a-file":
-    case "link":
     case "outside-repo":
-    case "bad-name":
       throw new CheckFileError(read.kind, typed);
     case "read":
     case "too-large":
@@ -103,11 +134,13 @@ async function readPages(
   repo: RepoContext,
   cwd: string,
   files: readonly string[],
-): Promise<ReadPage[]> {
-  const pages = new Map<string, ReadPage>();
+  skipUnsafe: boolean,
+): Promise<(ReadPage | SkippedPage)[]> {
+  const pages = new Map<string, ReadPage | SkippedPage>();
   for (const typed of files) {
-    const page = await readPage(repo, cwd, typed);
-    pages.set(page.path, page);
+    const page = await readPage(repo, cwd, typed, skipUnsafe);
+    // No path holds a NUL, so a skipped page never replaces a read one.
+    pages.set(page.kind === "skipped" ? `\0${page.path}` : page.path, page);
   }
   return [...pages.values()];
 }
@@ -159,10 +192,12 @@ export async function startPageChecks(
     readonly scope: CheckScopeOption;
     /** The commit or branch given with --base, as typed. */
     readonly base?: string | undefined;
+    /** Leave a link or an unsafe name unchecked instead of stopping. */
+    readonly skipUnsafe?: boolean;
   },
 ): Promise<{
   readonly session: CheckSession;
-  readonly pages: readonly ReadPage[];
+  readonly pages: readonly (ReadPage | SkippedPage)[];
 }> {
   const repo = await openRepo(input.io);
   // Before anything slow, so a mistyped name always stops the run.
@@ -170,7 +205,12 @@ export async function startPageChecks(
     options.base === undefined
       ? undefined
       : await resolveBaseCommit(repo.runner, options.base);
-  const pages = await readPages(repo, input.io.cwd, options.files);
+  const pages = await readPages(
+    repo,
+    input.io.cwd,
+    options.files,
+    options.skipUnsafe === true,
+  );
   const session = await openSession(input, repo, options.scope, baseCommit);
   return { session, pages };
 }
@@ -178,10 +218,13 @@ export async function startPageChecks(
 /** The part of a run done for each page: checks it against prod. */
 export async function checkReadPage(
   session: CheckSession,
-  read: ReadPage,
+  read: ReadPage | SkippedPage,
 ): Promise<PageCheckRun> {
   const { repo, index, baseCommit } = session;
   const base: RunBase = { ...session.info, file: read.path };
+  if (read.kind === "skipped") {
+    return { kind: "not-checked", base, reason: { kind: read.reason } };
+  }
   const content: PageToCheck["content"] =
     read.kind === "read"
       ? { kind: "text", text: read.text }

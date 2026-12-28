@@ -1,8 +1,10 @@
 import { readdir } from "node:fs/promises";
+import { retryWhileLocked } from "../paths/retry-locked.js";
 import {
   createFolders,
   planWrite,
   readRegularFileCapped,
+  refuseNewLink,
   writeFileAtomic,
 } from "../paths/safe-file.js";
 import {
@@ -172,7 +174,13 @@ export async function listTeamFiles(
 
   let entries;
   try {
-    entries = await readdir(realFolder, { withFileTypes: true });
+    const folderPath = realFolder;
+    entries = await retryWhileLocked(async (afterWait) => {
+      if (afterWait) {
+        await refuseNewLink(folderPath, "link-refused");
+      }
+      return readdir(folderPath, { withFileTypes: true });
+    });
   } catch (error) {
     throw new TeamFileError("The folder could not be read.", { cause: error });
   }
@@ -204,12 +212,15 @@ async function writeUnchecked(
   text: string,
   options: WriteTeamFileOptions,
 ): Promise<void> {
-  const plan = await planWrite(root, [TULIS_FOLDER, ...path]);
+  let plan = await planWrite(root, [TULIS_FOLDER, ...path]);
 
   let existing: string | null = null;
   if (plan.missingFolders.length === 0) {
     const read = await readResolved(root, path, options.maxBytes);
     existing = read.kind === "text" ? read.text : null;
+    // The read can wait for a locked file, and it follows links: a folder may
+    // be a link by now.
+    plan = await planWrite(root, [TULIS_FOLDER, ...path]);
   }
 
   if (existing !== options.expected) {

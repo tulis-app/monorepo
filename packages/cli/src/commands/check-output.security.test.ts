@@ -1,6 +1,9 @@
 import type { Observation, ReportDimension, ReportValue } from "@tulis/pena";
 import { describe, expect, it } from "vitest";
 import { errorMessage } from "../error-message.js";
+import { commandsIn } from "../github-rule-test-support.js";
+import { breakLogCommands, escapeLogCommandsInJson } from "../workflow-log.js";
+import { githubStderrLines, renderCheckGithub } from "./check-github.js";
 import {
   checkWarningLines,
   renderCheckJson as renderReportJson,
@@ -195,6 +198,44 @@ describe("tulis check text output is safe for a terminal", () => {
     expect(text).toContain("Wording: ");
     expect(unsafeCharacters(text)).toEqual([]);
   });
+
+  it.each(["link", "bad-name"] as const)(
+    "lets no name of a page skipped as %s run a command or move the cursor",
+    (kind) => {
+      const names = [
+        `a${NEWLINE}::warning::x.md`,
+        "::set-output name=a::b.md",
+        "a%0A::warning::x.md",
+        "docs/##[error]x.md",
+        hostile("docs/page"),
+      ];
+      for (const file of names) {
+        const page = {
+          ...withResult({ kind: "not-checked", reason: { kind } }),
+          file,
+          // A skipped page has none.
+          warnings: [],
+        };
+        const report = { run: page, pages: [page], failed: false } as const;
+        const text = breakLogCommands(renderCheckText(page));
+        const github = renderCheckGithub(
+          { ...report, failOn: "none" },
+          { inActions: true },
+        );
+        const stderr = githubStderrLines({ ...report, failOn: "none" });
+        const json = escapeLogCommandsInJson(
+          renderCheckJson(page, { tulisVersion: "1" }),
+        );
+        expect(commandsIn(text)).toEqual([]);
+        expect(commandsIn(json)).toEqual([]);
+        expect(commandsIn(github).map((c) => c.name)).toEqual(["warning"]);
+        expect(stderr).toEqual([]);
+        expect(unsafeCharacters(text)).toEqual([]);
+        expect(unsafeCharacters(github)).toEqual([]);
+        expect(json).not.toContain(ESC);
+      }
+    },
+  );
 
   it("makes the doc type name safe", () => {
     expect(renderCheckText(hostileRun())).toContain('"type?[31m??end" docs');

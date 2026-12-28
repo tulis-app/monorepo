@@ -80,14 +80,15 @@ function namedFolder(
     : undefined;
 }
 
-/** The direct child folder that holds at least 95% of the pages. */
+/** The direct child folder that holds at least `percent` of the pages. */
 function mainChild(
   pages: readonly Folders[],
   depth: number,
+  percent: number,
 ): Folders | undefined {
   const best = mostPages(pages.map((folders) => folders[depth]));
   const first = pages.find((folders) => folders[depth] === best?.name);
-  return best !== undefined && best.pages * 100 >= pages.length * 95
+  return best !== undefined && best.pages * 100 >= pages.length * percent
     ? first?.slice(0, depth + 1)
     : undefined;
 }
@@ -98,8 +99,11 @@ export function findDocsFolder(paths: readonly string[]): string | undefined {
   let chosen: Folders = [];
   // Each round goes at least one level deeper, so this ends within the cap.
   while (pages.length > 0) {
+    // Inside a docs folder, going deeper must not leave any page out.
+    const percent = chosen.some((name) => DOCS_NAMES.has(name)) ? 100 : 95;
     const next =
-      namedFolder(pages, chosen.length) ?? mainChild(pages, chosen.length);
+      namedFolder(pages, chosen.length) ??
+      mainChild(pages, chosen.length, percent);
     if (next === undefined) {
       break;
     }

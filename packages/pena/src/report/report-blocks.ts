@@ -345,6 +345,18 @@ function docTypeSections(report: HouseStyleReport): ReportBlock[] {
       ),
     );
   }
+  const untyped = report.totals.untypedDocs;
+  if (untyped !== 0) {
+    blocks.push(
+      paragraph(
+        words(
+          untyped === 1
+            ? "1 doc has no doc type. It still counts in your overall style."
+            : `${formatCount(untyped)} docs have no doc type. They still count in your overall style.`,
+        ),
+      ),
+    );
+  }
   for (const t of report.docTypes) {
     if (!t.ownCounts) continue;
     const differences = t.differences.filter(
@@ -381,7 +393,6 @@ function notCounted(report: HouseStyleReport): ReportBlock[] {
     t.missing,
     `${plural(t.missing, "file")} missing from this copy of the repo`,
   );
-  add(t.untypedDocs, `${plural(t.untypedDocs, "doc")} with no doc type`);
   add(
     report.evidenceUnavailableDocs,
     `${plural(report.evidenceUnavailableDocs, "doc")} Tulis couldn't use for examples`,

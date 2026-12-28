@@ -249,17 +249,19 @@ The page is slow to read. Try again, or split it.
 
 **VS Code.** Open the real file.
 
+**Command line, `tulis check`.** The message reads **Not checked: it's a link or in a linked folder.** Check the real file. Tulis still checks your other pages.
+
 ### Not checked: outside this repo
 
 **VS Code.** Open a page inside your docs repo.
 
 ### Not checked: unsafe characters in its name
 
-Rename the file.
+Rename the file. With `tulis check`, Tulis still checks your other pages.
 
 ### Can't find docs/index.md
 
-**Command line.** The path you typed isn't there. Check it. Similar messages say the path **isn't a file**, **is a link or in a linked folder**, **is outside this repo**, or has **unsafe characters in its name**.
+**Command line.** The path you typed isn't there. Check it. Similar messages say the path **isn't a file** or **is outside this repo**. `tulis fix` also stops for a path that **is a link or in a linked folder** or has **unsafe characters in its name**.
 
 ### Open a Markdown or MDX page first, then run Validate
 

@@ -53,6 +53,28 @@ describe("findIntro look-ahead", () => {
   });
 });
 
+describe("findIntro MDX comments", () => {
+  function intro(between: string): string | undefined {
+    const doc = prepareDoc(`# T\n\n${between}\n\nIntro.\n`, "mdx");
+    if (doc.kind !== "prepared") {
+      throw new Error("skipped");
+    }
+    return findIntro(doc)?.value;
+  }
+
+  it.each([
+    ["a comment", "{/* note */}", "yes"],
+    ["an ignore comment", "{/* tulis-ignore-end */}", "yes"],
+    ["several comments", "{/* a */ /* b */\n// c\n}", "yes"],
+    ["two comments on one line", "{/* a */} {/* b */}", "yes"],
+    ["text beside a comment", "{/* a */} Text.\n\n- item", "yes"],
+    ["code beside a comment", "{/* a */ value}", "no"],
+    ["an empty expression", "{}", "no"],
+  ])("reads past only comments: %s", (_name, between, value) => {
+    expect(intro(between)).toBe(value);
+  });
+});
+
 describe("findIntro note boxes", () => {
   it("does not skip a list that holds a note box", () => {
     const doc = build("# T\n\n- item\n\n  > [!NOTE]\n  > Careful.\n\nText.\n");

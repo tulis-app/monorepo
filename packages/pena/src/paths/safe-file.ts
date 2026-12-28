@@ -7,20 +7,19 @@ import {
   readdir,
   rename,
   rm,
+  rmdir,
   unlink,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { isLocked, retryWhileLocked } from "./retry-locked.js";
 import {
   checkRelativePath,
-  errorCode,
   isMissingError,
   SafePathError,
   type RelativePath,
 } from "./safe-path.js";
 
 const MAX_CHUNK_BYTES = 64 * 1024;
-const LOCKED_RETRY_DELAYS_MS: readonly number[] = [50, 100, 200];
-
 // The name of writeFileAtomic's temp file, and the test for such a name. A
 // fixed short prefix, so a long target name can't push the temp name past the
 // file system's limit.
@@ -39,6 +38,26 @@ export function isTempFileName(name: string): boolean {
 const optionalConstants: Partial<typeof constants> = constants;
 
 /**
+ * For a second try after a wait: refuses a link anywhere on the way to a path
+ * that had none when it was resolved. With `below`, only names under that
+ * folder are looked at.
+ */
+export async function refuseNewLink(
+  realPath: string,
+  problem: "link-refused" | "not-a-real-folder",
+  below?: string,
+): Promise<void> {
+  for (let path = realPath; path !== below; path = dirname(path)) {
+    if ((await lstat(path)).isSymbolicLink()) {
+      throw new SafePathError(problem);
+    }
+    if (dirname(path) === path) {
+      return;
+    }
+  }
+}
+
+/**
  * Opens with O_NONBLOCK where it exists (a FIFO must not hang), must be a
  * regular file, at most maxBytes. Reads at most maxBytes + 1 bytes.
  */
@@ -46,10 +65,15 @@ export async function readRegularFileCapped(
   realFile: string,
   maxBytes: number,
 ): Promise<Buffer> {
-  const handle = await open(
-    realFile,
-    constants.O_RDONLY | (optionalConstants.O_NONBLOCK ?? 0),
-  );
+  const handle = await retryWhileLocked(async (afterWait) => {
+    if (afterWait) {
+      await refuseNewLink(realFile, "link-refused");
+    }
+    return open(
+      realFile,
+      constants.O_RDONLY | (optionalConstants.O_NONBLOCK ?? 0),
+    );
+  });
   try {
     const info = await handle.stat();
     if (!info.isFile()) {
@@ -96,17 +120,41 @@ export interface WritePlan {
   readonly target: WriteTarget;
 }
 
-/** Is `folder` an existing real directory (not a link)? null when missing. */
-async function checkFolder(folder: string): Promise<boolean | null> {
+/**
+ * Something that is neither a folder nor a link, as a folder can look for a
+ * moment while Windows deletes it. It is worth another look.
+ */
+class OddEntryError extends SafePathError {
+  constructor() {
+    super("not-a-real-folder");
+  }
+}
+
+function isPassing(error: unknown): boolean {
+  return error instanceof OddEntryError || isLocked(error);
+}
+
+/**
+ * true for a real folder, null when nothing is there. A link is refused for
+ * good; anything else throws OddEntryError.
+ */
+async function lookAtFolder(folder: string): Promise<true | null> {
+  let info;
   try {
-    const info = await lstat(folder);
-    return info.isDirectory();
+    info = await lstat(folder);
   } catch (error) {
     if (isMissingError(error)) {
       return null;
     }
     throw error;
   }
+  if (info.isSymbolicLink()) {
+    throw new SafePathError("not-a-real-folder");
+  }
+  if (!info.isDirectory()) {
+    throw new OddEntryError();
+  }
+  return true;
 }
 
 /**
@@ -124,82 +172,76 @@ export async function planWrite(
     throw new SafePathError("bad-name");
   }
 
-  let current = realRoot;
-  let missingFrom = folderNames.length;
-  for (const [index, folderName] of folderNames.entries()) {
-    const next = join(current, folderName);
-    const state = await checkFolder(next);
-    if (state === null) {
-      missingFrom = index;
-      break;
-    }
-    if (!state) {
-      throw new SafePathError("not-a-real-folder");
-    }
-    current = next;
-  }
-
-  let target: WriteTarget = { kind: "missing" };
-  if (missingFrom === folderNames.length) {
-    try {
-      const info = await lstat(join(current, fileName));
-      if (!info.isFile()) {
-        throw new SafePathError("not-a-file");
+  // Only looks, so all of it runs again after a wait.
+  return retryWhileLocked(async () => {
+    let current = realRoot;
+    let missingFrom = folderNames.length;
+    for (const [index, folderName] of folderNames.entries()) {
+      const next = join(current, folderName);
+      if ((await lookAtFolder(next)) === null) {
+        missingFrom = index;
+        break;
       }
-      target = { kind: "file", mode: info.mode & 0o777 };
-    } catch (error) {
-      if (!isMissingError(error)) {
-        throw error;
+      current = next;
+    }
+
+    let target: WriteTarget = { kind: "missing" };
+    if (missingFrom === folderNames.length) {
+      try {
+        const info = await lstat(join(current, fileName));
+        if (!info.isFile()) {
+          throw new SafePathError("not-a-file");
+        }
+        target = { kind: "file", mode: info.mode & 0o777 };
+      } catch (error) {
+        if (!isMissingError(error)) {
+          throw error;
+        }
       }
     }
-  }
 
-  return {
-    existingFolder: current,
-    missingFolders: folderNames.slice(missingFrom),
-    fileName,
-    target,
-  };
+    return {
+      existingFolder: current,
+      missingFolders: folderNames.slice(missingFrom),
+      fileName,
+      target,
+    };
+  }, isPassing);
 }
 
 /**
  * Creates plan.missingFolders one level at a time, re-checking each with
- * lstat. Returns the target's folder.
+ * lstat. Returns the target's folder. A folder that is gone again when looked
+ * at throws with code ENOENT, so a caller can start over.
  */
 export async function createFolders(plan: WritePlan): Promise<string> {
   let current = plan.existingFolder;
   for (const folderName of plan.missingFolders) {
-    current = join(current, folderName);
-    await mkdir(current);
-    if ((await checkFolder(current)) !== true) {
-      throw new SafePathError("not-a-real-folder");
+    const parent = current;
+    const folder = join(parent, folderName);
+    current = folder;
+    const recheck = async (afterWait: boolean): Promise<void> => {
+      if (afterWait) {
+        await refuseNewLink(parent, "not-a-real-folder");
+      }
+    };
+    await retryWhileLocked(async (afterWait) => {
+      await recheck(afterWait);
+      await mkdir(folder);
+    });
+    const made = await retryWhileLocked(async (afterWait) => {
+      await recheck(afterWait);
+      return lookAtFolder(folder);
+    }, isPassing);
+    // Another process deleted it in between: a race, not a sign of tampering.
+    // A link or a file there is refused by the look itself.
+    if (made === null) {
+      throw Object.assign(new Error("A new folder is already gone."), {
+        code: "ENOENT",
+      });
     }
   }
   return current;
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-/** Windows can refuse to rename or delete a file while another program has it open. */
-export async function retryWhileLocked<T>(
-  action: () => Promise<T>,
-): Promise<T> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await action();
-    } catch (error) {
-      const code = errorCode(error);
-      const wait = LOCKED_RETRY_DELAYS_MS[attempt];
-      if ((code !== "EPERM" && code !== "EBUSY") || wait === undefined) {
-        throw error;
-      }
-      await delay(wait);
-    }
-  }
 }
 
 /**
@@ -216,7 +258,12 @@ export async function writeFileAtomic(
   const durable = options?.durable ?? true;
   const temp = join(folder, tempName());
   try {
-    const handle = await open(temp, "wx", mode);
+    const handle = await retryWhileLocked(async (afterWait) => {
+      if (afterWait) {
+        await refuseNewLink(folder, "not-a-real-folder");
+      }
+      return open(temp, "wx", mode);
+    });
     try {
       await handle.chmod(mode);
       if (typeof data === "string") {
@@ -238,6 +285,52 @@ export async function writeFileAtomic(
 }
 
 /**
+ * One step of a delete inside `folder`. Looks for a link on the way right
+ * before every try, so a link that lands during the delete can take one name
+ * with it at most. Waits while the name is locked. undefined when it is
+ * already gone.
+ */
+async function deleteStep<T>(
+  realRoot: string,
+  folder: string,
+  step: () => Promise<T>,
+): Promise<T | undefined> {
+  return retryWhileLocked(async () => {
+    try {
+      await refuseNewLink(folder, "not-a-real-folder", realRoot);
+      return await step();
+    } catch (error) {
+      if (isMissingError(error)) {
+        return undefined;
+      }
+      throw error;
+    }
+    // A folder that looks odd while it is being deleted gets another look.
+  }, isPassing);
+}
+
+/** Deletes a real folder and what it holds. Links inside go as links. */
+async function deleteFolder(realRoot: string, folder: string): Promise<void> {
+  const parent = dirname(folder);
+  const entries = await deleteStep(realRoot, parent, async () => {
+    // It was listed before its neighbours were deleted: it may be a link by now.
+    if ((await lookAtFolder(folder)) === null) {
+      return [];
+    }
+    return readdir(folder, { withFileTypes: true });
+  });
+  for (const entry of entries ?? []) {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) {
+      await deleteFolder(realRoot, path);
+    } else {
+      await deleteStep(realRoot, folder, () => unlink(path));
+    }
+  }
+  await deleteStep(realRoot, parent, () => rmdir(folder));
+}
+
+/**
  * Deletes root/path and everything under it. Does nothing when it is missing.
  * Every segment, the last included, must be a real folder, never a link.
  * Links found inside are removed as links, never followed.
@@ -247,21 +340,19 @@ export async function removeFolderTree(
   path: RelativePath,
 ): Promise<void> {
   checkRelativePath(path);
-  // The checks repeat on every try: a link may appear during the wait.
-  await retryWhileLocked(async () => {
+  const folder = await retryWhileLocked(async () => {
     let current = realRoot;
     for (const name of path) {
       current = join(current, name);
-      const state = await checkFolder(current);
-      if (state === null) {
-        return;
-      }
-      if (!state) {
-        throw new SafePathError("not-a-real-folder");
+      if ((await lookAtFolder(current)) === null) {
+        return undefined;
       }
     }
-    await rm(current, { recursive: true, force: true });
-  });
+    return current;
+  }, isPassing);
+  if (folder !== undefined) {
+    await deleteFolder(realRoot, folder);
+  }
 }
 
 /**
@@ -284,12 +375,8 @@ export async function removeFile(
     let current = realRoot;
     for (const name of path.slice(0, -1)) {
       current = join(current, name);
-      const state = await checkFolder(current);
-      if (state === null) {
+      if ((await lookAtFolder(current)) === null) {
         return false;
-      }
-      if (!state) {
-        throw new SafePathError("not-a-real-folder");
       }
     }
     const file = join(current, fileName);
@@ -306,7 +393,7 @@ export async function removeFile(
       }
       throw error;
     }
-  });
+  }, isPassing);
 }
 
 /**
@@ -319,24 +406,23 @@ export async function listFolder(
   path: RelativePath,
 ): Promise<readonly string[] | undefined> {
   checkRelativePath(path);
-  let current = realRoot;
-  for (const name of path) {
-    current = join(current, name);
-    const state = await checkFolder(current);
-    if (state === null) {
-      return undefined;
+  // Only looks, so all of it runs again after a wait.
+  return retryWhileLocked(async () => {
+    let current = realRoot;
+    for (const name of path) {
+      current = join(current, name);
+      if ((await lookAtFolder(current)) === null) {
+        return undefined;
+      }
     }
-    if (!state) {
-      throw new SafePathError("not-a-real-folder");
+    try {
+      const names = await readdir(current);
+      return names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    } catch (error) {
+      if (isMissingError(error)) {
+        return undefined;
+      }
+      throw error;
     }
-  }
-  try {
-    const names = await readdir(current);
-    return names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  } catch (error) {
-    if (isMissingError(error)) {
-      return undefined;
-    }
-    throw error;
-  }
+  }, isPassing);
 }

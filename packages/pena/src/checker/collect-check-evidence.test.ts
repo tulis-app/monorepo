@@ -101,6 +101,10 @@ function requestFor(
   return request;
 }
 
+// Tests about order, not speed: a slow machine must not run out of time while
+// it reads past edits.
+const UNHURRIED = { timeLimitMs: 30_000 };
+
 function files(lines: readonly EvidenceLine[]): string[] {
   return lines.map((line) => line.file);
 }
@@ -148,6 +152,7 @@ describe("collectCheckEvidence", () => {
     index: extra.index ?? index,
     pagePath: PAGE,
     requests: [request],
+    lastChanged: UNHURRIED,
   });
 
   it("decides the typed page on doc-type counts and the untyped one on repo counts", () => {
@@ -368,6 +373,7 @@ describe("collectCheckEvidence", () => {
         index: cloned.index,
         pagePath: PAGE,
         requests: [untyped],
+        lastChanged: UNHURRIED,
       });
       expect(evidence.datesStatus).toBe("complete");
       expect(files(evidence.get(untyped))).toEqual([
@@ -398,6 +404,7 @@ describe("collectCheckEvidence", () => {
         index,
         pagePath: PAGE,
         requests: [untyped],
+        lastChanged: UNHURRIED,
       });
       expect(evidence.get(untyped)).toEqual([]);
       expect(evidence.unavailableDocs).toBe(9);
@@ -450,6 +457,7 @@ describe("collectCheckEvidence and heading case", () => {
         index,
         pagePath: "docs/page.md",
         requests: [request],
+        lastChanged: UNHURRIED,
       });
       expect(evidence.get(request).map((l) => [l.file, l.text])).toEqual([
         ["docs/e.md", "Command Line Tools"],

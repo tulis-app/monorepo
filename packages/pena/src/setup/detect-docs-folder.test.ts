@@ -36,16 +36,21 @@ describe("findDocsFolder", () => {
     ).toBe("website/docs");
   });
 
-  it("goes into docs/sources by the 95% rule after the name rule", () => {
-    expect(
-      findDocsFolder([
-        ...pages("docs/sources/a", 50),
-        ...pages("docs/sources/b", 49),
-        ...pages("docs", 1),
-        ...pages("", 20),
-      ]),
-    ).toBe("docs/sources");
-  });
+  it.each([
+    [96, 4, "docs"],
+    [100, 0, "docs/guides"],
+  ])(
+    "leaves a docs folder only for a child with every page (%i of 100)",
+    (inChild, beside, found) => {
+      expect(
+        findDocsFolder([
+          ...pages("docs/guides", inChild),
+          ...pages("docs", beside),
+          ...pages("", 20),
+        ]),
+      ).toBe(found);
+    },
+  );
 
   it("follows one docs folder inside another", () => {
     expect(

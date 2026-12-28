@@ -370,6 +370,8 @@ describe("renderReportMarkdown", () => {
         | concept | 3 | Folder name (3) | All your docs (this type has fewer than 5) |
         | empty | 1 |  | Docs of this type |
 
+        40 docs have no doc type. They still count in your overall style.
+
         ### tutorial
 
         Where these docs differ from the rest of your docs:
@@ -388,7 +390,6 @@ describe("renderReportMarkdown", () => {
         - 200 docs not in English
         - 1 file over the size limit
         - 2 files missing from this copy of the repo
-        - 40 docs with no doc type
         - 4 docs Tulis couldn't use for examples
         "
       `);
@@ -478,7 +479,6 @@ describe("renderReportMarkdown", () => {
       - 1 doc not in English
       - 1 file over the size limit
       - 1 file missing from this copy of the repo
-      - 1 doc with no doc type
       - 1 doc Tulis couldn't use for examples
       "
     `);
@@ -617,6 +617,20 @@ describe("renderReportMarkdown", () => {
     expect(renderReportMarkdown(report, { now: NOW })).toContain(
       "Tulis learned 1,234,567 conventions from 1,000 docs.",
     );
+  });
+
+  it.each([
+    [1, "1 doc has no doc type. It still counts in your overall style."],
+    [0, undefined],
+  ])("says under the doc types how many have none: %i", (untypedDocs, line) => {
+    const text = renderReportMarkdown(
+      baseReport({
+        docTypes: [docType({ type: "guide", docs: 2 })],
+        totals: { ...baseReport().totals, untypedDocs },
+      }),
+    );
+    expect(text.split("\n").find((l) => l.includes("no doc type"))).toBe(line);
+    expect(text).not.toContain("Docs Tulis didn't count");
   });
 
   it("cuts the doc type table at 50 rows", () => {

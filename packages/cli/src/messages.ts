@@ -513,6 +513,10 @@ function notCheckedReasonText(reason: NotCheckedReason): string {
       return "outside your docs set (include and exclude in .tulis/config.yaml)";
     case "too-large":
       return `${formatSize(reason.size)}, over the ${formatSize(reason.limit)} limit (maxFileSize in .tulis/config.yaml)`;
+    case "link":
+      return "it's a link or in a linked folder";
+    case "bad-name":
+      return "unsafe characters in its name";
     case "skipped":
       break;
   }

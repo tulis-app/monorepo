@@ -84,10 +84,55 @@ function isClosingTag(tag: string, name: string): boolean {
   return tag.slice(at) === close;
 }
 
+/** Where a JavaScript line comment ends. */
+const LINE_END = /[\n\r\u2028\u2029]/gu;
+
+/**
+ * True when an MDX expression holds one or more comments and nothing else but
+ * white space. One pass over the text, whatever it holds.
+ */
+function isOnlyComments(value: string): boolean {
+  let at = 0;
+  let found = false;
+  while (at < value.length) {
+    if (value.startsWith("/*", at)) {
+      const close = value.indexOf("*/", at + 2);
+      if (close < 0) {
+        return false;
+      }
+      at = close + 2;
+    } else if (value.startsWith("//", at)) {
+      LINE_END.lastIndex = at;
+      at = LINE_END.exec(value)?.index ?? value.length;
+    } else if (value.charAt(at).trim() === "") {
+      at += 1;
+      continue;
+    } else {
+      return false;
+    }
+    found = true;
+  }
+  return found;
+}
+
 function isSkippedNode(node: Child): boolean {
   const type: string = node.type;
   if (type === "yaml" || type === "toml" || type === "mdxjsEsm") {
     return true;
+  }
+  if (node.type === "mdxFlowExpression") {
+    return isOnlyComments(node.value);
+  }
+  // Two or more comments on one line are parsed as a paragraph.
+  if (node.type === "paragraph") {
+    return (
+      node.children.some((child) => child.type === "mdxTextExpression") &&
+      node.children.every((child) =>
+        child.type === "mdxTextExpression"
+          ? isOnlyComments(child.value)
+          : child.type === "text" && child.value.trim() === "",
+      )
+    );
   }
   return (
     type === "html" &&

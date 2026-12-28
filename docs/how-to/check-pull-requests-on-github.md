@@ -121,13 +121,17 @@ GitHub may show only about the first 10 notes of each kind on the pull request.
 
 ## Make flags fail the check
 
-By default, flags never fail the check. It fails only when a step can't run. For Tulis, that's a mistake in a team file, or a changed page that is a link or has unsafe characters in its name. No page is checked then. To fail it on **Strong** flags, add `--fail-on strong` to the last line of the workflow:
+By default, flags never fail the check. It fails only when a step can't run. For Tulis, that's something like a mistake in a team file.
+
+A changed page that is a link, is in a linked folder, or has unsafe characters in its name doesn't fail the check. Tulis skips it, checks the other pages, and adds a warning titled **Tulis: page not checked**. Look for that warning, because nothing on such a page has been checked.
+
+To fail the check on **Strong** flags, add `--fail-on strong` to the last line of the workflow:
 
 ```bash
 tulis check --base "$BASE_SHA" --fail-on strong --format github -- "${pages[@]}"
 ```
 
-To fail on any flag, use `--fail-on hint` instead.
+To fail on any flag, use `--fail-on hint` instead. Neither one fails the check for a page that Tulis skipped.
 
 > [!IMPORTANT]
 > Tulis uses the `.tulis` files in the pull request, so a pull request that changes them can also change what is flagged. Review changes to `.tulis` and to this workflow with care.

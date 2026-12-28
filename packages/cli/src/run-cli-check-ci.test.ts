@@ -696,28 +696,26 @@ describe("every exit code of tulis check", () => {
   });
 
   // Windows can't hold such a name.
-  it.skipIf(onWindows)("exits 2 for a page with a bad name", T, async () => {
+  it.skipIf(onWindows)("exits 0 for a page with a bad name", T, async () => {
     repo.writeFile(`a${BELL}.md`, "x\n");
     const run = await tulis(repo.dir, ["check", `a${BELL}.md`], "true");
-    expect(run).toEqual({
-      code: 2,
-      stdout: "",
-      stderr: "Can't check a?.md: unsafe characters in its name.\n",
+    expect(run).toMatchObject({
+      code: 0,
+      stdout: "a?.md\nNot checked: unsafe characters in its name.\n",
     });
   });
 
-  it.skipIf(onWindows)("exits 2 for a link", T, async () => {
+  it.skipIf(onWindows)("exits 0 for a link", T, async () => {
     mkdirSync(join(repo.dir, "links"), { recursive: true });
     symlinkSync(
       join(repo.dir, "docs", "guides", "guide-2.md"),
       join(repo.dir, "links", "page.md"),
     );
     const run = await tulis(repo.dir, ["check", "links/page.md"], "true");
-    expect(run).toEqual({
-      code: 2,
-      stdout: "",
-      stderr:
-        "links/page.md is a link or in a linked folder. Use the real file's path.\n",
+    expect(run).toMatchObject({
+      code: 0,
+      stdout:
+        "links/page.md\nNot checked: it's a link or in a linked folder.\n",
     });
   });
 });
