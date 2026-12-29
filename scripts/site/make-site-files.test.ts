@@ -65,6 +65,23 @@ describe("makeSiteFiles", () => {
     expect(files.get("site/public/academy/learn/b.md")).toMatch(/^# B\n/);
   });
 
+  it("names the licences once in every file for AI tools", () => {
+    const { files } = makeSiteFiles(memoryRepo(pages));
+    const forTools = [...files].filter(([path]) =>
+      path.startsWith("site/public/"),
+    );
+    expect(forTools).toHaveLength(7);
+    for (const [path, text] of forTools) {
+      expect(text.split("\n## Licences\n"), path).toHaveLength(2);
+      for (const licence of ["docs/LICENSE", "LICENSE", "site/LICENSE"]) {
+        expect(text, path).toContain(`/blob/main/${licence})`);
+      }
+    }
+    expect(files.get("site/public/llms-full.txt")).toMatch(
+      /^# About this file\n\n## Licences\n/,
+    );
+  });
+
   it("stops at a page the home page doesn't link to", () => {
     const repo = memoryRepo({ ...pages, "docs/learn/c.md": makePage("C") });
     expect(() => makeSiteFiles(repo)).toThrow("docs/learn/c.md: list this");
