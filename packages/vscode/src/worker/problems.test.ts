@@ -2,8 +2,13 @@
 // and for what it says besides about one it could.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  repoTemplate,
+  type TestRepo,
+} from "@tulis/testkit";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { allTurnsDone, makeTurns } from "../test-support/turns.js";
 import { createFolderIndexer } from "./folder-indexer.js";
 import { parseReply, type CheckOutcome } from "./messages.js";
@@ -32,6 +37,21 @@ async function newRepo(branch = "main", count = 1): Promise<TestRepo> {
   if (count > 0) {
     await repo.commit({ message: "docs", files: docs(count) });
   }
+  return repo;
+}
+
+// Learned once: the notes are about the page, not about the learning.
+const oneDoc = repoTemplate(async () => {
+  const repo = await createTestRepo({ branch: "main" });
+  await repo.commit({ message: "docs", files: docs(1) });
+  await createFolderIndexer(setup).index(repo.dir);
+  return repo;
+});
+
+/** This test's copy of the learned repo with one doc. */
+async function learnedRepo(): Promise<TestRepo> {
+  const repo = await oneDoc.copy();
+  repos.push(repo);
   return repo;
 }
 
@@ -77,6 +97,8 @@ async function notesFor(repo: TestRepo, text: string) {
   expect(parseReply(reply)).toStrictEqual(reply);
   return outcome.kind === "checked" ? outcome.notes : outcome;
 }
+
+afterAll(() => oneDoc.cleanup());
 
 describe("why a folder can't be checked", SLOW, () => {
   it("says the folder is gone", async () => {
@@ -185,12 +207,12 @@ describe("what learning found", SLOW, () => {
 
 describe("the notes on a checked page", SLOW, () => {
   it("has none for a page with nothing to warn about", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     expect(await notesFor(repo, "# New page\n")).toEqual([]);
   });
 
   it("warns of an ignore comment without an end", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     const text = "# New page\n\n<!-- tulis-ignore-start -->\n\nOpen it.\n";
     expect(await notesFor(repo, text)).toEqual([
       "Line 3: tulis-ignore-start has no end, so the rest of the page is ignored.",
@@ -198,7 +220,7 @@ describe("the notes on a checked page", SLOW, () => {
   });
 
   it("warns of a wrong check name", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     const text = "# New page\n\n<!-- tulis-ignore Sign_In -->\n\nOpen it.\n";
     expect(await notesFor(repo, text)).toEqual([
       "Line 3: wrong check name in the ignore comment, no effect. Names look like term.sign-in.",
@@ -206,7 +228,7 @@ describe("the notes on a checked page", SLOW, () => {
   });
 
   it("puts the page's problems before the team files' notes", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     repo.writeFile(".tulis/config.yaml", "version: 1\nthreshhold: 0.9\n");
     repo.writeFile(
       ".tulis/variants.yaml",
@@ -225,7 +247,7 @@ describe("the notes on a checked page", SLOW, () => {
   });
 
   it("keeps 19 and says how many more there are", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     const text = `# New page\n${"\n<!-- tulis-ignore-end -->\n".repeat(25)}`;
     const notes = await notesFor(repo, text);
     expect(notes).toHaveLength(20);

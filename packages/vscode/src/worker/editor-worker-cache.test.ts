@@ -10,8 +10,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, repoTemplate, type TestRepo } from "@tulis/testkit";
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -136,18 +137,37 @@ const pause = () => new Promise((done) => setTimeout(done, 300));
 const repos: TestRepo[] = [];
 const folders: string[] = [];
 
-async function newRepo(): Promise<TestRepo> {
+async function sixDocs(): Promise<TestRepo> {
   const repo = await createTestRepo({ branch: "main" });
-  repos.push(repo);
   const files: Record<string, string> = {};
   for (let number = 1; number <= 6; number += 1) {
     files[`docs/${String(number)}.md`] = "# A page\n\nOpen the window.\n";
   }
   await repo.commit({ message: "docs", files });
   repo.writeFile("new.md", "# Saved\n");
+  return repo;
+}
+
+// Learned once, pairs and all, for the tests that don't need it unlearned.
+const learnedDocs = repoTemplate(async () => {
+  const repo = await sixDocs();
+  await ask("index", repo.dir);
+  await ask("pairs", repo.dir);
+  return repo;
+});
+
+/** Cleared and deleted after the test. */
+function tracked(repo: TestRepo): TestRepo {
+  repos.push(repo);
   folders.push(repo.dir);
   return repo;
 }
+
+/** A repo that nothing has learned, so it has no cache. */
+const newRepo = async () => tracked(await sixDocs());
+
+/** This test's copy of the learned repo, its cache included. */
+const learnedRepo = async () => tracked(await learnedDocs.copy());
 
 const saved = (repo: TestRepo, ...parts: string[]) =>
   join(repo.dir, ".git", "tulis", ...parts);
@@ -174,6 +194,8 @@ afterEach(async () => {
   for (const repo of repos.splice(0)) repo.cleanup();
 }, 60_000);
 
+afterAll(() => learnedDocs.cleanup());
+
 describe("clearing a folder's cache", SLOW, () => {
   it("says when there is none", async () => {
     const repo = await newRepo();
@@ -181,7 +203,7 @@ describe("clearing a folder's cache", SLOW, () => {
   });
 
   it("deletes the cache, and keeps the stats and the team files", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     repo.writeFile(".tulis/variants.yaml", "version: 1\n");
     await ask("index", repo.dir);
     await outcomeOf(check(repo.dir));
@@ -196,7 +218,7 @@ describe("clearing a folder's cache", SLOW, () => {
   });
 
   it("works with a broken team file", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     await ask("index", repo.dir);
     await ask("pairs", repo.dir);
     repo.writeFile(".tulis/config.yaml", "version: [\n");
@@ -235,7 +257,7 @@ describe("clearing a folder's cache", SLOW, () => {
   });
 
   it("waits for a check, which gets its answer", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     await ask("index", repo.dir);
     await ask("pairs", repo.dir);
     const release = hold("check");
@@ -282,7 +304,7 @@ describe("clearing a folder's cache", SLOW, () => {
   });
 
   it("then learns everything again for a rebuild", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     await ask("index", repo.dir);
     await ask("pairs", repo.dir);
     const clearing = send("clear", repo.dir);
@@ -311,7 +333,7 @@ describe("clearing a folder's cache", SLOW, () => {
   });
 
   it("waits for a check in another folder of the same repo", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     const docs = join(repo.dir, "docs");
     folders.push(docs);
     await ask("index", repo.dir);
@@ -333,9 +355,9 @@ describe("clearing a folder's cache", SLOW, () => {
   });
 
   it("gives every request its answer, in any mix", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     const docs = join(repo.dir, "docs");
-    const other = await newRepo();
+    const other = await learnedRepo();
     folders.push(docs);
     const kinds = "index clear check pairs";
     const sent: { kind: string; id: number }[] = [];
@@ -365,7 +387,7 @@ describe("clearing a folder's cache", SLOW, () => {
 
 describe("checking the whole page", SLOW, () => {
   it("looks at every line, also those that were not changed", async () => {
-    const repo = await newRepo();
+    const repo = await learnedRepo();
     await repo.git(["checkout", "-b", "work"]);
     const file = join(repo.dir, "docs", "1.md");
     const text = "# A page\n\nOpen the window.\n\nOne more line.\n";

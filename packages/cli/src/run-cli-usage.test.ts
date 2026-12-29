@@ -118,6 +118,20 @@ describe("usage errors", () => {
     expect(await runCli([], run.io)).toBe(2);
     expect(run.stdout()).toBe("");
     expect(run.stderr()).toBe(TOP_HELP);
+
+    // Colour is judged by the stream the help goes to: only stderr is a
+    // terminal here.
+    const env = {
+      ...process.env,
+      NO_COLOR: undefined,
+      CI: undefined,
+      GITHUB_ACTIONS: undefined,
+      TERM: undefined,
+    };
+    const terminal = capture(HERE, { tty: true, env });
+    expect(await runCli([], terminal.io)).toBe(2);
+    expect(terminal.stderr()).not.toBe(TOP_HELP);
+    expect(stripVTControlCharacters(terminal.stderr())).toBe(TOP_HELP);
   });
 });
 

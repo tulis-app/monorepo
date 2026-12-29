@@ -114,22 +114,31 @@ describe("requests", () => {
     ]);
   });
 
-  it("gives each request the answer with its id", async () => {
-    const { host, workers } = setup();
-    const first = host.indexFolder("/a");
-    const second = host.indexFolder("/b");
-    workerAt(workers, 0).emit("message", reply(2, 20));
-    workerAt(workers, 0).emit("message", reply(1, 10));
-    await expect(first).resolves.toEqual(outcome(10));
-    await expect(second).resolves.toEqual(outcome(20));
+  it("matches mixed requests answered out of order", async () => {
+    const { host, workers, calls } = setup();
+    const index = host.indexFolder("/a");
+    const first = host.checkPage(page("b"));
+    const other = host.indexFolder("/c");
+    const second = host.checkPage(page("d"));
+    const worker = workerAt(workers, 0);
+    worker.emit("message", checkReply(4, 40));
+    worker.emit("message", reply(3, 30));
+    worker.emit("message", checkReply(2, 20));
+    worker.emit("message", reply(1, 10));
+    await expect(index).resolves.toEqual(outcome(10));
+    await expect(first).resolves.toEqual(checked(20));
+    await expect(other).resolves.toEqual(outcome(30));
+    await expect(second).resolves.toEqual(checked(40));
+    expect(calls).toEqual({ restarts: 0, stops: 0 });
   });
 
   it("drops a reply with an unknown id", async () => {
     const { host, workers, calls } = setup();
     const first = host.indexFolder("/a");
     workerAt(workers, 0).emit("message", reply(99));
+    workerAt(workers, 0).emit("message", checkReply(99));
     workerAt(workers, 0).emit("message", reply(1));
-    workerAt(workers, 0).emit("message", reply(1));
+    workerAt(workers, 0).emit("message", checkReply(1));
     await expect(first).resolves.toEqual(outcome(1));
     expect(calls).toEqual({ restarts: 0, stops: 0 });
     expect(workers).toHaveLength(1);
@@ -236,15 +245,6 @@ describe("a first crash", () => {
     }
   });
 
-  it("counts once although error and exit both fire", () => {
-    const { host, workers, calls } = setup();
-    void host.indexFolder("/a");
-    workerAt(workers, 0).emit("error", new Error("x"));
-    workerAt(workers, 0).emit("exit", 1);
-    expect(calls).toEqual({ restarts: 1, stops: 0 });
-    expect(workers).toHaveLength(2);
-  });
-
   it("ignores everything from the replaced worker", async () => {
     const { host, workers, calls } = setup();
     const first = host.indexFolder("/a");
@@ -254,6 +254,7 @@ describe("a first crash", () => {
     old.emit("message", "nonsense");
     old.emit("messageerror", new Error("x"));
     old.emit("error", new Error("again"));
+    old.emit("exit", 1);
     workerAt(workers, 1).emit("message", reply(1, 7));
     await expect(first).resolves.toEqual(outcome(7));
     expect(calls).toEqual({ restarts: 1, stops: 0 });
@@ -374,12 +375,14 @@ describe("close", () => {
   it("terminates the worker and settles what is unanswered", async () => {
     const { host, workers, calls } = setup();
     const first = host.indexFolder("/a");
+    const second = host.checkPage(page("b"));
     const worker = workerAt(workers, 0);
     await host.close();
     worker.emit("exit", 1);
     worker.emit("message", reply(1));
     await expect(first).resolves.toEqual(STOPPED);
-    await expect(host.indexFolder("/b")).resolves.toEqual(STOPPED);
+    await expect(second).resolves.toEqual(STOPPED);
+    await expect(host.indexFolder("/c")).resolves.toEqual(STOPPED);
     expect(worker.terminations).toBe(1);
     expect(workers).toHaveLength(1);
     expect(calls).toEqual({ restarts: 0, stops: 0 });
@@ -423,145 +426,13 @@ describe("close", () => {
 });
 
 describe("checking a page", () => {
-  it("sends the page and gives back the answer", async () => {
-    const { host, workers } = setup();
-    const answer = host.checkPage(page("a"));
-    expect(workers).toHaveLength(1);
-    expect(workerAt(workers, 0).sent).toStrictEqual([checkRequest(1, "a")]);
-    workerAt(workers, 0).emit("message", checkReply(1, 4));
-    await expect(answer).resolves.toEqual(checked(4));
-  });
-
   it("sends only the page's own fields", () => {
     const { host, workers } = setup();
-    void host.checkPage({ ...page("a"), ...{ more: 1 } });
-    void host.checkPage({ ...page("b"), count: false, whole: false });
+    const quiet = { ...page("a"), count: false, whole: true };
+    void host.checkPage({ ...quiet, ...{ more: 1 } });
     expect(workerAt(workers, 0).sent).toStrictEqual([
-      checkRequest(1, "a"),
-      { ...checkRequest(2, "b"), count: false, whole: false },
+      { kind: "check", id: 1, ...quiet },
     ]);
-  });
-
-  it("matches mixed requests answered out of order", async () => {
-    const { host, workers, calls } = setup();
-    const index = host.indexFolder("/a");
-    const first = host.checkPage(page("b"));
-    const other = host.indexFolder("/c");
-    const second = host.checkPage(page("d"));
-    const worker = workerAt(workers, 0);
-    worker.emit("message", checkReply(4, 40));
-    worker.emit("message", reply(3, 30));
-    worker.emit("message", checkReply(2, 20));
-    worker.emit("message", reply(1, 10));
-    await expect(index).resolves.toEqual(outcome(10));
-    await expect(first).resolves.toEqual(checked(20));
-    await expect(other).resolves.toEqual(outcome(30));
-    await expect(second).resolves.toEqual(checked(40));
-    expect(calls).toEqual({ restarts: 0, stops: 0 });
-  });
-
-  it("drops a check answer with an unknown id", async () => {
-    const { host, workers, calls } = setup();
-    const answer = host.indexFolder("/a");
-    workerAt(workers, 0).emit("message", checkReply(99));
-    workerAt(workers, 0).emit("message", reply(1));
-    workerAt(workers, 0).emit("message", checkReply(1));
-    await expect(answer).resolves.toEqual(outcome(1));
-    expect(calls).toEqual({ restarts: 0, stops: 0 });
-  });
-
-  it("treats a check answer to an index request as a crash", async () => {
-    const { host, workers, calls } = setup();
-    const answer = host.indexFolder("/a");
-    workerAt(workers, 0).emit("message", checkReply(1));
-    expect(calls).toEqual({ restarts: 1, stops: 0 });
-    expect(workerAt(workers, 0).terminations).toBe(1);
-    expect(workerAt(workers, 1).sent).toEqual([request(1, "/a")]);
-    workerAt(workers, 1).emit("message", reply(1));
-    await expect(answer).resolves.toEqual(outcome(1));
-  });
-
-  it("treats an index answer to a check as a crash", async () => {
-    const { host, workers, calls } = setup();
-    const answer = host.checkPage(page("a"));
-    workerAt(workers, 0).emit("message", reply(1));
-    expect(calls).toEqual({ restarts: 1, stops: 0 });
-    expect(workerAt(workers, 0).terminations).toBe(1);
-    expect(workerAt(workers, 1).sent).toEqual([checkRequest(1, "a")]);
-    workerAt(workers, 1).emit("message", checkReply(1));
-    await expect(answer).resolves.toEqual(checked(1));
-  });
-
-  it("stops after two answers of the wrong kind", async () => {
-    const { host, workers, calls } = setup();
-    const answer = host.checkPage(page("a"));
-    workerAt(workers, 0).emit("message", reply(1));
-    workerAt(workers, 1).emit("message", examples.findEvidence.reply);
-    await expect(answer).resolves.toEqual(STOPPED);
-    expect(calls).toEqual({ restarts: 1, stops: 1 });
-  });
-
-  it("sends the same text again after a crash, in order", async () => {
-    const { host, workers } = setup();
-    const first = host.checkPage(page("a"));
-    const second = host.indexFolder("/b");
-    const third = host.checkPage(page("c"));
-    workerAt(workers, 0).emit("exit", 1);
-    expect(workerAt(workers, 1).sent).toStrictEqual([
-      checkRequest(1, "a"),
-      request(2, "/b"),
-      checkRequest(3, "c"),
-    ]);
-    workerAt(workers, 1).emit("message", checkReply(1));
-    workerAt(workers, 1).emit("message", reply(2));
-    workerAt(workers, 1).emit("message", checkReply(3));
-    await expect(first).resolves.toEqual(checked(1));
-    await expect(second).resolves.toEqual(outcome(2));
-    await expect(third).resolves.toEqual(checked(3));
-  });
-
-  it("is sent again, in order, when sending it fails", () => {
-    const { host, workers, calls } = setup();
-    void host.indexFolder("/a");
-    const running = workerAt(workers, 0);
-    running.postMessage = () => {
-      throw new Error("cannot clone");
-    };
-    void host.checkPage(page("b"));
-    expect(calls).toEqual({ restarts: 1, stops: 0 });
-    expect(running.terminations).toBe(1);
-    expect(workerAt(workers, 1).sent).toStrictEqual([
-      request(1, "/a"),
-      checkRequest(2, "b"),
-    ]);
-  });
-
-  it("is stopped together with an index request by close", async () => {
-    const { host, workers, calls } = setup();
-    const answers = [host.indexFolder("/a"), host.checkPage(page("b"))];
-    await host.close();
-    await expect(Promise.all(answers)).resolves.toEqual([STOPPED, STOPPED]);
-    workerAt(workers, 0).emit("message", checkReply(1));
-    expect(calls).toEqual({ restarts: 0, stops: 0 });
-  });
-
-  it("is stopped by a second crash, and stays stopped", async () => {
-    const { host, workers } = setup();
-    const unanswered = host.checkPage(page("a"));
-    workerAt(workers, 0).emit("exit", 1);
-    workerAt(workers, 1).emit("exit", 1);
-    await expect(unanswered).resolves.toEqual(STOPPED);
-    await expect(host.checkPage(page("b"))).resolves.toEqual(STOPPED);
-    expect(workers).toHaveLength(2);
-  });
-
-  it("is stopped by close, and after it", async () => {
-    const { host, workers } = setup();
-    const unanswered = host.checkPage(page("a"));
-    await host.close();
-    await expect(unanswered).resolves.toEqual(STOPPED);
-    await expect(host.checkPage(page("b"))).resolves.toEqual(STOPPED);
-    expect(workers).toHaveLength(1);
   });
 });
 
@@ -584,6 +455,9 @@ const answered = {
   words: ["click", "select"],
   answer: "yes",
 } as const;
+
+const chosen = { folder: "/docs", branch: "main" };
+const term = { folder: "/docs", group: "folder", word: "directory" };
 
 const saves = {
   dismiss: {
@@ -625,8 +499,6 @@ const saves = {
     }),
   },
 };
-const chosen = { folder: "/docs", branch: "main" };
-const term = { folder: "/docs", group: "folder", word: "directory" };
 const UNSURE = { kind: "unsure" };
 
 /** A count has no outcome to give back. */
@@ -635,8 +507,6 @@ const COUNTED = { kind: "count-reply", id: 1 };
 /** One reply of every kind, all for the first request. */
 function everyReply(): { readonly kind: string }[] {
   return [
-    reply(1),
-    checkReply(1),
     ...Object.values(examples).map((example) => example.reply),
     ...Object.values(saves).map((save) => save.reply(1)),
     COUNTED,
@@ -644,6 +514,25 @@ function everyReply(): { readonly kind: string }[] {
 }
 
 const examples = {
+  indexFolder: {
+    call: (host: EngineHost) => host.indexFolder("/a"),
+    sent: request(1, "/a"),
+    reply: reply(1),
+  },
+  checkPage: {
+    call: (host: EngineHost) => host.checkPage(page("a")),
+    sent: checkRequest(1, "a"),
+    reply: checkReply(1),
+  },
+  buildReport: {
+    call: (host: EngineHost) => host.buildReport("/docs"),
+    sent: { kind: "report", id: 1, folder: "/docs" },
+    reply: {
+      kind: "report-reply",
+      id: 1,
+      outcome: { kind: "failed", problem: "other", errorName: undefined },
+    },
+  },
   listTerms: {
     call: (host: EngineHost) => host.listTerms("/docs", "folder"),
     sent: { kind: "terms", id: 1, folder: "/docs", group: "folder" },
@@ -705,17 +594,10 @@ const examples = {
 describe.each(Object.entries(examples))(
   "%s",
   (_name, { call, sent, reply }) => {
-    it("sends its own fields and gives back the answer", async () => {
-      const { host, workers } = setup();
-      const answer = call(host);
-      expect(workerAt(workers, 0).sent).toStrictEqual([sent]);
-      workerAt(workers, 0).emit("message", reply);
-      await expect(answer).resolves.toStrictEqual(reply.outcome);
-    });
-
-    it("is sent again after one crash", async () => {
+    it("sends its own fields, again after a crash", async () => {
       const { host, workers, calls } = setup();
       const answer = call(host);
+      expect(workerAt(workers, 0).sent).toStrictEqual([sent]);
       workerAt(workers, 0).emit("exit", 1);
       expect(workerAt(workers, 1).sent).toStrictEqual([sent]);
       workerAt(workers, 1).emit("message", reply);
@@ -725,26 +607,17 @@ describe.each(Object.entries(examples))(
 
     it("treats an answer of any other kind as a crash", async () => {
       const others = everyReply().filter((other) => other.kind !== reply.kind);
-      expect(others).toHaveLength(12);
+      expect(others).toHaveLength(13);
       for (const other of others) {
         const { host, workers, calls } = setup();
         const answer = call(host);
         workerAt(workers, 0).emit("message", other);
-        expect(calls).toEqual({ restarts: 1, stops: 0 });
+        expect(calls, other.kind).toEqual({ restarts: 1, stops: 0 });
+        expect(workerAt(workers, 0).terminations, other.kind).toBe(1);
         workerAt(workers, 1).emit("message", other);
-        await expect(answer).resolves.toEqual(STOPPED);
-        expect(calls).toEqual({ restarts: 1, stops: 1 });
+        await expect(answer, other.kind).resolves.toEqual(STOPPED);
+        expect(calls, other.kind).toEqual({ restarts: 1, stops: 1 });
       }
-    });
-
-    it("is stopped by close, and after it sends nothing", async () => {
-      const { host, workers } = setup();
-      const unanswered = call(host);
-      await host.close();
-      await expect(unanswered).resolves.toEqual(STOPPED);
-      await expect(call(host)).resolves.toEqual(STOPPED);
-      expect(workers).toHaveLength(1);
-      expect(workerAt(workers, 0).sent).toHaveLength(1);
     });
   },
 );
@@ -760,151 +633,208 @@ describe.each(Object.entries(saves))(
       await expect(answer).resolves.toStrictEqual(saved(1).outcome);
     });
 
-    it.each<[string, (worker: FakeWorker) => void]>([
-      ["an error", (worker) => worker.emit("error", new Error("x"))],
-      ["an exit", (worker) => worker.emit("exit", 0)],
-      ["a message error", (worker) => worker.emit("messageerror", 1)],
-      ["an unreadable reply", (worker) => worker.emit("message", "nonsense")],
-    ])(
-      "is unsure after %s, and never sent again",
-      async (_event, crashWorker) => {
-        const { host, workers, calls } = setup();
-        const answer = call(host);
-        const check = host.checkPage(page("a"));
-        crashWorker(workerAt(workers, 0));
-        expect(workerAt(workers, 1).sent).toStrictEqual([checkRequest(2, "a")]);
-        await expect(answer).resolves.toStrictEqual(UNSURE);
-        workerAt(workers, 1).emit("message", checkReply(2));
-        await expect(check).resolves.toEqual(checked(2));
-        expect(calls).toEqual({ restarts: 1, stops: 0 });
-      },
-    );
+    it("is unsure after a crash, and never sent again", async () => {
+      const { host, workers } = setup();
+      const answer = call(host);
+      workerAt(workers, 0).emit("exit", 1);
+      await expect(answer).resolves.toStrictEqual(UNSURE);
+      expect(workerAt(workers, 1).sent).toEqual([]);
+    });
 
     it("is unsure after an answer of any other kind", async () => {
       const others = everyReply().filter(
         (other) => other.kind !== saved(1).kind,
       );
-      expect(others).toHaveLength(12);
+      expect(others).toHaveLength(13);
       for (const other of others) {
         const { host, workers, calls } = setup();
         const answer = call(host);
         workerAt(workers, 0).emit("message", other);
-        await expect(answer).resolves.toStrictEqual(UNSURE);
-        expect(workerAt(workers, 1).sent).toEqual([]);
-        expect(calls).toEqual({ restarts: 1, stops: 0 });
+        await expect(answer, other.kind).resolves.toStrictEqual(UNSURE);
+        expect(workerAt(workers, 1).sent, other.kind).toEqual([]);
+        expect(calls, other.kind).toEqual({ restarts: 1, stops: 0 });
       }
     });
+  },
+);
 
-    it("is unsure when the second crash takes it", async () => {
+// What is the same for every save, shown with one of them.
+describe("a save the worker may have done", () => {
+  const { call, sent, reply: saved } = saves.dismiss;
+
+  it.each<[string, (worker: FakeWorker) => void]>([
+    ["an error", (worker) => worker.emit("error", new Error("x"))],
+    ["a clean exit", (worker) => worker.emit("exit", 0)],
+    ["a message error", (worker) => worker.emit("messageerror", 1)],
+    ["an unreadable reply", (worker) => worker.emit("message", "nonsense")],
+    ["an answer to a check", (worker) => worker.emit("message", checkReply(1))],
+    [
+      "an indexing's progress",
+      (worker) =>
+        worker.emit("message", {
+          kind: "index-progress",
+          id: 1,
+          done: 1,
+          total: 9,
+        }),
+    ],
+  ])(
+    "is not sent again after %s, unlike what was asked with it",
+    async (_event, crashWorker) => {
       const { host, workers, calls } = setup();
-      void host.indexFolder("/a");
-      workerAt(workers, 0).emit("exit", 1);
       const answer = call(host);
+      const check = host.checkPage(page("a"));
+      const index = host.indexFolder("/b");
+      const another = saves.answerPair.call(host);
+      const last = host.checkPage(page("c"));
+      crashWorker(workerAt(workers, 0));
+      // In the order they were asked.
       expect(workerAt(workers, 1).sent).toStrictEqual([
-        request(1, "/a"),
-        sent(2),
+        checkRequest(2, "a"),
+        request(3, "/b"),
+        checkRequest(5, "c"),
       ]);
-      workerAt(workers, 1).emit("exit", 1);
       await expect(answer).resolves.toStrictEqual(UNSURE);
-      expect(calls).toEqual({ restarts: 1, stops: 1 });
-    });
+      await expect(another).resolves.toStrictEqual(UNSURE);
+      workerAt(workers, 1).emit("message", checkReply(2));
+      workerAt(workers, 1).emit("message", reply(3));
+      workerAt(workers, 1).emit("message", checkReply(5));
+      await expect(check).resolves.toEqual(checked(2));
+      await expect(index).resolves.toEqual(outcome(3));
+      await expect(last).resolves.toEqual(checked(5));
+      expect(calls).toEqual({ restarts: 1, stops: 0 });
+      expect(workerAt(workers, 0).terminations).toBe(1);
+    },
+  );
 
-    it("goes to the new worker when none could be started", async () => {
-      const good = new FakeWorker();
-      let starts = 0;
-      const { host } = setup({
-        startWorker: () => {
-          starts += 1;
-          if (starts === 1) throw new Error("no thread");
-          return good;
-        },
-      });
-      const answer = call(host);
-      expect(good.sent).toStrictEqual([sent(1)]);
-      good.emit("message", saved(1));
-      await expect(answer).resolves.toStrictEqual(saved(1).outcome);
-    });
+  it("is unsure when the worker crashes while taking it", async () => {
+    const { host, workers } = setup();
+    void host.indexFolder("/a");
+    const running = workerAt(workers, 0);
+    running.postMessage = () => {
+      running.emit("exit", 1);
+    };
+    await expect(call(host)).resolves.toStrictEqual(UNSURE);
+    expect(workerAt(workers, 1).sent).toStrictEqual([request(1, "/a")]);
+  });
 
-    it("goes to the new worker when sending it fails", async () => {
-      const { host, workers } = setup();
-      void host.indexFolder("/a");
-      workerAt(workers, 0).postMessage = () => {
-        throw new Error("cannot clone");
-      };
-      const answer = call(host);
-      expect(workerAt(workers, 1).sent).toStrictEqual([
-        request(1, "/a"),
-        sent(2),
-      ]);
-      workerAt(workers, 1).emit("message", saved(2));
-      await expect(answer).resolves.toStrictEqual(saved(2).outcome);
-    });
+  it("is unsure when the second crash takes it", async () => {
+    const { host, workers, calls } = setup();
+    void host.indexFolder("/a");
+    workerAt(workers, 0).emit("exit", 1);
+    const answer = call(host);
+    expect(workerAt(workers, 1).sent).toStrictEqual([
+      request(1, "/a"),
+      sent(2),
+    ]);
+    workerAt(workers, 1).emit("exit", 1);
+    await expect(answer).resolves.toStrictEqual(UNSURE);
+    expect(calls).toEqual({ restarts: 1, stops: 1 });
+  });
 
-    it("is stopped when it could never be sent", async () => {
-      const worker = new FakeWorker();
-      worker.postMessage = () => {
-        throw new Error("cannot clone");
-      };
-      const { host, calls } = setup({ startWorker: () => worker });
-      await expect(call(host)).resolves.toEqual(STOPPED);
-      expect(calls).toEqual({ restarts: 1, stops: 1 });
+  it("goes to the new worker when none could be started", async () => {
+    const good = new FakeWorker();
+    let starts = 0;
+    const { host } = setup({
+      startWorker: () => {
+        starts += 1;
+        if (starts === 1) throw new Error("no thread");
+        return good;
+      },
     });
+    const answer = call(host);
+    expect(good.sent).toStrictEqual([sent(1)]);
+    good.emit("message", saved(1));
+    await expect(answer).resolves.toStrictEqual(saved(1).outcome);
+  });
 
-    it("goes to the new worker when onRestart asks for it", async () => {
-      let answer: Promise<unknown> | undefined;
-      const context = setup({
-        onRestart: () => {
-          answer = call(context.host);
-        },
-      });
-      void context.host.indexFolder("/a");
-      workerAt(context.workers, 0).emit("exit", 1);
-      const worker = workerAt(context.workers, 1);
-      expect(worker.sent).toStrictEqual([request(1, "/a"), sent(2)]);
-      worker.emit("message", saved(2));
-      await expect(answer).resolves.toStrictEqual(saved(2).outcome);
+  it("goes to the new worker when sending it fails, without an earlier save", async () => {
+    const { host, workers } = setup();
+    void host.indexFolder("/a");
+    const earlier = saves.answerPair.call(host);
+    workerAt(workers, 0).postMessage = () => {
+      throw new Error("cannot clone");
+    };
+    const answer = call(host);
+    expect(workerAt(workers, 1).sent).toStrictEqual([
+      request(1, "/a"),
+      sent(3),
+    ]);
+    await expect(earlier).resolves.toStrictEqual(UNSURE);
+    workerAt(workers, 1).emit("message", saved(3));
+    await expect(answer).resolves.toStrictEqual(saved(3).outcome);
+  });
+
+  it("is stopped when it could never be sent", async () => {
+    const worker = new FakeWorker();
+    worker.postMessage = () => {
+      throw new Error("cannot clone");
+    };
+    const { host, calls } = setup({ startWorker: () => worker });
+    await expect(call(host)).resolves.toEqual(STOPPED);
+    expect(calls).toEqual({ restarts: 1, stops: 1 });
+  });
+
+  it("goes to the new worker when onRestart asks for it", async () => {
+    let answer: Promise<unknown> | undefined;
+    const context = setup({
+      onRestart: () => {
+        answer = call(context.host);
+      },
     });
+    void context.host.indexFolder("/a");
+    workerAt(context.workers, 0).emit("exit", 1);
+    const worker = workerAt(context.workers, 1);
+    expect(worker.sent).toStrictEqual([request(1, "/a"), sent(2)]);
+    worker.emit("message", saved(2));
+    await expect(answer).resolves.toStrictEqual(saved(2).outcome);
+  });
 
-    it("is stopped when onRestart asks and no worker starts", async () => {
-      let answer: Promise<unknown> | undefined;
-      let starts = 0;
-      const first = new FakeWorker();
-      const context = setup({
-        startWorker: () => {
-          starts += 1;
-          if (starts > 1) throw new Error("no thread");
-          return first;
-        },
-        onRestart: () => {
-          answer = call(context.host);
-        },
-      });
-      void context.host.indexFolder("/a");
-      first.emit("exit", 1);
-      await expect(answer).resolves.toEqual(STOPPED);
+  it("is stopped when onRestart asks and no worker starts", async () => {
+    let answer: Promise<unknown> | undefined;
+    let starts = 0;
+    const first = new FakeWorker();
+    const context = setup({
+      startWorker: () => {
+        starts += 1;
+        if (starts > 1) throw new Error("no thread");
+        return first;
+      },
+      onRestart: () => {
+        answer = call(context.host);
+      },
     });
+    void context.host.indexFolder("/a");
+    first.emit("exit", 1);
+    await expect(answer).resolves.toEqual(STOPPED);
+  });
 
-    it("stays unsure when onRestart closes the host", async () => {
-      const context = setup({
-        onRestart: () => {
-          void context.host.close();
-        },
-      });
-      const answer = call(context.host);
-      workerAt(context.workers, 0).emit("exit", 1);
-      await expect(answer).resolves.toStrictEqual(UNSURE);
+  it("stays unsure when onRestart closes the host", async () => {
+    const context = setup({
+      onRestart: () => {
+        void context.host.close();
+      },
     });
+    const answer = call(context.host);
+    workerAt(context.workers, 0).emit("exit", 1);
+    await expect(answer).resolves.toStrictEqual(UNSURE);
+  });
+});
 
-    it("is stopped by close, and after it sends nothing", async () => {
+describe("a closed host", () => {
+  it.each(Object.entries({ ...examples, ...saves }))(
+    "stops %s, and sends nothing more for it",
+    async (_name, { call }) => {
       const { host, workers } = setup();
       const unanswered = call(host);
       await host.close();
       await expect(unanswered).resolves.toEqual(STOPPED);
       await expect(call(host)).resolves.toEqual(STOPPED);
+      expect(workers).toHaveLength(1);
       expect(workerAt(workers, 0).sent).toHaveLength(1);
-    });
-  },
-);
+    },
+  );
+});
 
 describe("how far an indexing has got", () => {
   const step = (id: number, done: number) => ({
@@ -986,6 +916,12 @@ describe("counting fixes", () => {
     expect(workerAt(workers, 0).sent).toStrictEqual([
       { kind: "count", id: 1, ...preview },
     ]);
+    let resolved = false;
+    void answer.then(() => {
+      resolved = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(resolved).toBe(false);
     workerAt(workers, 0).emit("message", counted(1));
     await expect(answer).resolves.toBeUndefined();
   });

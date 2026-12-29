@@ -1,6 +1,7 @@
+import { repoTemplate } from "@tulis/testkit";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { TestRepo } from "@tulis/testkit";
 import { runCli } from "./run-cli.js";
 import {
@@ -10,6 +11,7 @@ import {
   checkPageText,
   repoForCheck,
   repoForFix,
+  savedIndexCount,
 } from "./test-support.js";
 
 const repos: TestRepo[] = [];
@@ -19,8 +21,29 @@ afterEach(() => {
   }
 });
 
+/** Both repos come with their docs already read. */
+function warmed(build: () => Promise<TestRepo>) {
+  return repoTemplate(async () => {
+    const repo = await build();
+    await runCli(["check", "docs/guides/guide-1.md"], capture(repo.dir).io);
+    return repo;
+  });
+}
+const forCheck = warmed(() => repoForCheck());
+const forFix = warmed(repoForFix);
+afterAll(async () => {
+  await forCheck.cleanup();
+  await forFix.cleanup();
+});
+
+async function checkRepo(): Promise<TestRepo> {
+  const repo = await forCheck.copy();
+  repos.push(repo);
+  return repo;
+}
+
 async function fixRepo(): Promise<TestRepo> {
-  const repo = await repoForFix();
+  const repo = await forFix.copy();
   repos.push(repo);
   return repo;
 }
@@ -101,8 +124,7 @@ describe("tulis fix", () => {
   );
 
   it("says there is nothing to fix", { timeout: 30_000 }, async () => {
-    const repo = await repoForCheck();
-    repos.push(repo);
+    const repo = await checkRepo();
     const page = "docs/guides/clean.md";
     await repo.commit({
       message: "clean page",
@@ -126,8 +148,7 @@ describe("tulis fix", () => {
     "counts a flag that has no fix and says how to see it",
     { timeout: 30_000 },
     async () => {
-      const repo = await repoForCheck();
-      repos.push(repo);
+      const repo = await checkRepo();
       const page = "docs/guides/heading.md";
       await repo.commit({
         message: "heading page",
@@ -148,8 +169,7 @@ describe("tulis fix", () => {
     "fixes an unchanged old line only with --scope file",
     { timeout: 30_000 },
     async () => {
-      const repo = await repoForCheck();
-      repos.push(repo);
+      const repo = await checkRepo();
       const guide = "docs/guides/guide-1.md";
       await repo.commit({
         message: "edit",
@@ -286,6 +306,7 @@ describe("tulis fix", () => {
         "Line 7: tulis-ignore-end has no start, no effect.",
       );
       expect(run.stdout()).toContain("1 fix, not saved yet");
+      expect(savedIndexCount(repo)).toBe(1);
     },
   );
 
@@ -293,8 +314,7 @@ describe("tulis fix", () => {
     "warns when the whole page had to be checked because the branch has no merge base",
     { timeout: 30_000 },
     async () => {
-      const repo = await repoForCheck();
-      repos.push(repo);
+      const repo = await checkRepo();
       await repo.git(["checkout", "-q", "--orphan", "lonely"]);
       await repo.commit({
         message: "lonely page",

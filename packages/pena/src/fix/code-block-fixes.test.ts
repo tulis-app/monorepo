@@ -252,6 +252,12 @@ describe("code fence style", () => {
       "tildes",
       "~~~sh\nls\n~~~  \n",
     ],
+    [
+      "a closing fence with a trailing tab",
+      "```sh\nls\n```\t\n",
+      "tildes",
+      "~~~sh\nls\n~~~\t\n",
+    ],
     ["CRLF", "```sh\r\nls\r\n```\r\n", "tildes", "~~~sh\r\nls\r\n~~~\r\n"],
     [
       "a fence indented by three spaces",
@@ -363,6 +369,7 @@ describe("code fence style", () => {
     expect(
       fixed("- Item\n\n  ```sh\n\tls\n  ```\n", FENCE, "tildes"),
     ).toBeUndefined();
+    expect(fixed("  ```sh\n \tls\n  ```\n", FENCE, "tildes")).toBeUndefined();
   });
 
   it("leaves a block whose first line has a tab before the fence", () => {
@@ -411,7 +418,10 @@ describe("code fence style", () => {
       expect(fixed(text, FENCE, "tildes")).toBeUndefined();
     });
 
-    it.each(pages)("counts %s as left in the plan", (_name, text) => {
+    it.each([
+      ["LF", "Text\n\n    ls\n"],
+      ["CRLF", "Text\r\n\r\n    ls\r\n    pwd\r\n\r\nAfter\r\n"],
+    ])("counts it as left in the plan of a page with %s", (_name, text) => {
       const plan = planPageFixes(
         {
           outcome: outcomeOf([flagFor(text, FENCE, "backticks")]),
@@ -472,6 +482,12 @@ describe("shell prompt", () => {
         "```sh\n$ echo\n$HOME\n```\n",
         "```sh\necho\n$HOME\n```\n",
       ],
+      [
+        "a dollar sign with a tab after it kept",
+        "```sh\n$ echo\n$\tls\n```\n",
+        "```sh\necho\n$\tls\n```\n",
+      ],
+      ["an empty prompt line", "```sh\n$ ls\n$ \n```\n", "```sh\nls\n\n```\n"],
       ["tildes", "~~~sh\n$ ls\n~~~\n", "~~~sh\nls\n~~~\n"],
       ["an unclosed block", "```sh\n$ ls\n", "```sh\nls\n"],
     ];
@@ -529,6 +545,11 @@ describe("shell prompt", () => {
         "CRLF",
         "```sh\r\nnpm install\r\n```\r\n",
         "```sh\r\n$ npm install\r\n```\r\n",
+      ],
+      [
+        "a blank line on a CRLF page",
+        "```sh\r\nls\r\n\r\npwd\r\n```\r\n",
+        "```sh\r\n$ ls\r\n\r\n$ pwd\r\n```\r\n",
       ],
       [
         "a block of one comment and one command",
@@ -616,6 +637,9 @@ describe("codeBlockFixEdits", () => {
     ).toBeUndefined();
     expect(
       codeBlockFixEdits(flagOf(SHELL, "sh", "shell", -1, 5), text),
+    ).toBeUndefined();
+    expect(
+      codeBlockFixEdits(flagOf(SHELL, "sh", "shell", 0, 8.5), text),
     ).toBeUndefined();
   });
 

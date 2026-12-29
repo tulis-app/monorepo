@@ -1,6 +1,7 @@
+import { repoTemplate } from "@tulis/testkit";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { TestRepo } from "@tulis/testkit";
 import { runCli } from "./run-cli.js";
 import {
@@ -54,8 +55,18 @@ afterEach(() => {
   }
 });
 
-async function fixRepo(): Promise<TestRepo> {
+/** `repoForFix` with its docs already read. */
+const forFix = repoTemplate(async () => {
   const repo = await repoForFix();
+  await runCli(["check", "docs/guides/guide-1.md"], capture(repo.dir).io);
+  return repo;
+});
+afterAll(async () => {
+  await forFix.cleanup();
+});
+
+async function fixRepo(): Promise<TestRepo> {
+  const repo = await forFix.copy();
   repos.push(repo);
   return repo;
 }

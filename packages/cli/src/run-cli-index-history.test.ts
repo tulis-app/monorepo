@@ -1,10 +1,11 @@
+import { repoTemplate } from "@tulis/testkit";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { TestRepo } from "@tulis/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, repoWithDocs } from "./test-support.js";
 
@@ -43,8 +44,18 @@ afterEach(() => {
   }
 });
 
-async function makeRepo(): Promise<TestRepo> {
+/** Seven docs, already read by `report`, which stores no history. */
+const docs = repoTemplate(async () => {
   const repo = await repoWithDocs(7);
+  await runCli(["report"], capture(repo.dir).io);
+  return repo;
+});
+afterAll(async () => {
+  await docs.cleanup();
+});
+
+async function makeRepo(): Promise<TestRepo> {
+  const repo = await docs.copy();
   repos.push(repo);
   return repo;
 }
@@ -56,7 +67,8 @@ describe("tulis index history line", () => {
     "prints the summary with the history on stdout",
     { timeout: 30_000 },
     async () => {
-      const repo = await makeRepo();
+      const repo = await repoWithDocs(7);
+      repos.push(repo);
       const run = capture(repo.dir);
       expect(await runCli(["index"], run.io)).toBe(0);
       const lines = run.stdout().trimEnd().split("\n");

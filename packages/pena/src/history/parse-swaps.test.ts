@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { acceptedBreaks } from "../test-support/refused-fields.js";
 import { MAX_CANDIDATE_PAIRS, MAX_SWAP_EXAMPLES } from "./history-model.js";
 import { parseSwapEvidence, parseSwapResult } from "./parse-swaps.js";
 
@@ -61,11 +62,21 @@ describe("parseSwapResult", () => {
 
   it("builds a new object and keeps the order as stored", () => {
     const value = withChange({
-      candidates: [candidate("b", "c"), candidate("a", "b")],
-    });
+      // Two pairs may share their first word.
+      candidates: [
+        candidate("b", "c"),
+        candidate("a", "b"),
+        candidate("a", "c"),
+      ],
+    }) as { candidates: unknown };
     const parsed = parseSwapResult(value);
     expect(parsed).not.toBe(value);
-    expect(parsed?.candidates.map((pair) => pair.words[0])).toEqual(["b", "a"]);
+    expect(parsed?.candidates).not.toBe(value.candidates);
+    expect(parsed?.candidates.map((pair) => pair.words[0])).toEqual([
+      "b",
+      "a",
+      "a",
+    ]);
   });
 
   it("accepts the limits", () => {
@@ -84,134 +95,109 @@ describe("parseSwapResult", () => {
       inCode: Number.MAX_SAFE_INTEGER,
       inMarkup: Number.MAX_SAFE_INTEGER,
     };
-    expect(parseSwapResult(edge)).toBeDefined();
+    expect(parseSwapResult(edge)).toEqual(edge);
   });
 
-  const bad: readonly (readonly [string, unknown])[] = [
-    ["null", null],
-    ["an array", []],
-    ["a string", "x"],
-    ["a number", 5],
-    ["an extra top-level key", withChange({ extra: 1 })],
-    ["a missing top-level key", { groups: [], candidates: [], inCode: 0 }],
-    [
-      "no inMarkup (a result stored before markup was left out)",
-      {
-        groups: [],
-        candidates: [],
-        pairsOverLimit: 0,
-        inCode: 0,
-      },
-    ],
-    ["a duplicate group", withChange({ groups: [group(), group()] })],
-    ["an empty group id", withChange({ groups: [group("")] })],
-    [
-      "a 65-character group id",
-      withChange({ groups: [group("g".repeat(65))] }),
-    ],
-    ["a numeric group id", withChange({ groups: [group(5 as never)] })],
-    ["groups not an array", withChange({ groups: {} })],
-    [
-      "unsorted words",
-      withChange({ candidates: [candidate("beta", "alpha")] }),
-    ],
-    ["equal words", withChange({ candidates: [candidate("a", "a")] })],
-    [
-      "three words",
-      withChange({
-        candidates: [{ ...candidate(), words: ["a", "b", "c"] }],
-      }),
-    ],
-    ["an empty word", withChange({ candidates: [candidate("", "a")] })],
-    [
-      "a NUL in the first word",
-      withChange({ candidates: [candidate("a\u0000", "b")] }),
-    ],
-    [
-      "a NUL in the second word",
-      withChange({ candidates: [candidate("a", "b\u0000c")] }),
-    ],
-    [
-      "a 201-character word",
-      withChange({ candidates: [candidate("a", "b".repeat(201))] }),
-    ],
-    [
-      "a duplicate pair",
-      withChange({ candidates: [candidate(), candidate()] }),
-    ],
-    ["pairsOverLimit negative", withChange({ pairsOverLimit: -1 })],
-    ["pairsOverLimit fractional", withChange({ pairsOverLimit: 1.5 })],
-    ["pairsOverLimit unsafe", withChange({ pairsOverLimit: 2 ** 53 })],
-    ["inCode a string", withChange({ inCode: "1" })],
-    ["inCode NaN", withChange({ inCode: Number.NaN })],
-    ["inMarkup a string", withChange({ inMarkup: "1" })],
-    ["inMarkup NaN", withChange({ inMarkup: Number.NaN })],
-    ["inMarkup negative", withChange({ inMarkup: -1 })],
-    ["inMarkup fractional", withChange({ inMarkup: 1.5 })],
-    ["inMarkup unsafe", withChange({ inMarkup: 2 ** 53 })],
-  ];
-
-  it.each(bad)("gives undefined for %s", (_name, value) => {
-    expect(parseSwapResult(value)).toBeUndefined();
+  it("accepts the longest and the smallest values in a group", () => {
+    const edge = withChange({
+      groups: [
+        {
+          groupId: "g",
+          directions: Array.from({ length: 1000 }, () => ({
+            from: "x",
+            to: "y".repeat(200),
+            swaps: 1,
+            commits: 1,
+            newestTime: 0,
+          })),
+          commits: 5000,
+          examples: [
+            { commit: "ab".repeat(32), path: "p".repeat(4096), line: 1 },
+          ],
+        },
+      ],
+    });
+    expect(parseSwapResult(edge)).toEqual(edge);
   });
 
-  /** A result whose one group has this evidence change. */
-  function groupWith(change: Record<string, unknown>): unknown {
-    return withChange({ groups: [{ ...group(), ...change }] });
-  }
+  it("compares ids and words exactly, by character code", () => {
+    const value = withChange({
+      groups: [group("a"), group("A")],
+      // The last two are the same letters, split in another place.
+      candidates: [
+        candidate("B", "a"),
+        candidate("a", "bc"),
+        candidate("ab", "c"),
+      ],
+    });
+    expect(parseSwapResult(value)).toEqual(value);
+  });
 
-  /** A result whose one group has this direction change. */
-  function directionWith(change: Record<string, unknown>): unknown {
-    return groupWith({ directions: [{ ...direction(), ...change }] });
-  }
-
-  /** A result whose one group has this example change. */
-  function placeWith(change: Record<string, unknown>): unknown {
-    return groupWith({ examples: [{ ...place(), ...change }] });
-  }
-
-  const badEvidence: readonly (readonly [string, unknown])[] = [
-    [
-      "too many examples",
-      groupWith({
-        examples: Array.from({ length: MAX_SWAP_EXAMPLES + 1 }, place),
-      }),
-    ],
-    ["no directions", groupWith({ directions: [] })],
-    [
-      "1,001 directions",
-      groupWith({ directions: Array.from({ length: 1001 }, direction) }),
-    ],
-    ["commits 0", groupWith({ commits: 0 })],
-    ["commits fractional", groupWith({ commits: 1.5 })],
-    ["commits unsafe", groupWith({ commits: 2 ** 53 })],
-    ["an extra evidence key", groupWith({ extra: 1 })],
-    ["a missing evidence key", groupWith({ examples: undefined })],
-    ["from empty", directionWith({ from: "" })],
-    ["to too long", directionWith({ to: "x".repeat(201) })],
-    ["from equal to to", directionWith({ to: "login" })],
-    ["swaps 0", directionWith({ swaps: 0 })],
-    ["commits above swaps", directionWith({ swaps: 1, commits: 2 })],
-    ["direction commits 0", directionWith({ commits: 0 })],
-    ["negative newestTime", directionWith({ newestTime: -1 })],
-    ["fractional newestTime", directionWith({ newestTime: 0.5 })],
-    ["unsafe swaps", directionWith({ swaps: 2 ** 53 })],
-    ["an extra direction key", directionWith({ extra: 1 })],
-    ["a bad commit id", placeWith({ commit: "abc" })],
-    ["an upper-case commit id", placeWith({ commit: "AA".repeat(20) })],
-    ["an empty path", placeWith({ path: "" })],
-    ["a 4,097-character path", placeWith({ path: "p".repeat(4097) })],
-    ["line 0", placeWith({ line: 0 })],
-    ["a fractional line", placeWith({ line: 1.5 })],
-    ["an extra example key", placeWith({ extra: 1 })],
-    [
-      "an extra candidate key",
-      withChange({ candidates: [{ ...candidate(), extra: 1 }] }),
-    ],
+  /** Wrong values for a whole number no lower than `least`. */
+  const badCount = (least: number): unknown[] => [
+    ...[least - 1, least + 0.5, 2 ** 53, Number.NaN],
+    ...["1", null],
   ];
 
-  it.each(badEvidence)("gives undefined for %s", (_name, value) => {
-    expect(parseSwapResult(value)).toBeUndefined();
+  /** Wrong values for text of 1 to `longest` characters. */
+  const badText = (longest: number): unknown[] => [
+    ...["", "x".repeat(longest + 1)],
+    ...[5, null],
+  ];
+
+  const direction0 = "groups.0.directions.0";
+  const place0 = "groups.0.examples.0";
+
+  it("refuses every field that is missing or wrong", () => {
+    // A missing inMarkup is what a result stored before markup was left out has.
+    // A list with one item fewer is still right.
+    const items = ["groups.0", place0, "candidates.0"];
+    const wrong = {
+      groups: [{}, [null], [group(), group("b"), group()]],
+      "groups.0": [null, { ...group(), extra: 1 }],
+      "groups.0.groupId": badText(64),
+      "groups.0.commits": badCount(1),
+      "groups.0.directions": [[], "x", Array.from({ length: 1001 }, direction)],
+      [direction0]: [null, { ...direction(), extra: 1 }],
+      [`${direction0}.from`]: badText(200),
+      [`${direction0}.to`]: [...badText(200), "login"],
+      [`${direction0}.swaps`]: badCount(1),
+      // 3 commits is more than the 2 swaps.
+      [`${direction0}.commits`]: [...badCount(1), 3],
+      [`${direction0}.newestTime`]: badCount(0),
+      "groups.0.examples": [
+        undefined,
+        "x",
+        Array.from({ length: MAX_SWAP_EXAMPLES + 1 }, place),
+      ],
+      [place0]: [null, { ...place(), extra: 1 }],
+      [`${place0}.commit`]: ["abc", "AA".repeat(20), `${A}a`, "--all", 5, [A]],
+      [`${place0}.path`]: badText(4096),
+      [`${place0}.line`]: badCount(1),
+      candidates: [{}, [null], [candidate(), candidate("b", "c"), candidate()]],
+      "candidates.0": [null, { ...candidate(), extra: 1 }],
+      "candidates.0.commits": [0],
+      "candidates.0.words": [
+        "ab",
+        ["a"],
+        ["a", "b", "c"],
+        ["beta", "alpha"],
+        ["a", "a"],
+      ],
+      // Each NUL keeps the two words in order, so only the NUL is wrong.
+      "candidates.0.words.0": [...badText(200), "a\u0000"],
+      "candidates.0.words.1": [...badText(200), "b\u0000c"],
+      pairsOverLimit: badCount(0),
+      inCode: badCount(0),
+      inMarkup: badCount(0),
+    };
+    expect(acceptedBreaks(parseSwapResult, result(), wrong, items)).toEqual([]);
+  });
+
+  it("gives undefined for another shape", () => {
+    for (const value of [null, [], "x", 5, withChange({ extra: 1 })]) {
+      expect(parseSwapResult(value), JSON.stringify(value)).toBeUndefined();
+    }
   });
 
   it("gives undefined for a __proto__ key in a group or candidate", () => {
@@ -259,19 +245,17 @@ describe("parseSwapEvidence", () => {
     expect(parseSwapEvidence(JSON.parse(JSON.stringify(value)))).toEqual(value);
   });
 
-  it.each([
-    ["an extra key", { ...evidence(), words: ["a", "b"] }],
-    ["a missing key", { directions: [direction()], commits: 1 }],
-    ["no directions", { ...evidence(), directions: [] }],
-    ["commits zero", { ...evidence(), commits: 0 }],
-    [
-      "a bad place",
-      { ...evidence(), examples: [{ ...place(), commit: "--all" }] },
-    ],
-    ["an array", []],
-    ["null", null],
-    ["a string", "x"],
-  ])("gives undefined for %s", (_name, value) => {
-    expect(parseSwapEvidence(value)).toBeUndefined();
+  it("refuses another shape and missing or wrong fields", () => {
+    for (const value of [null, [], "x", { ...evidence(), words: ["a", "b"] }]) {
+      expect(parseSwapEvidence(value), JSON.stringify(value)).toBeUndefined();
+    }
+    expect(
+      acceptedBreaks(parseSwapEvidence, evidence(), {
+        directions: [[]],
+        commits: [0],
+        examples: ["x"],
+        "examples.0.commit": ["--all"],
+      }),
+    ).toEqual([]);
   });
 });

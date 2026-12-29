@@ -1,6 +1,7 @@
+import { repoTemplate } from "@tulis/testkit";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { TestRepo } from "@tulis/testkit";
 import { runCli } from "./run-cli.js";
 import {
@@ -21,10 +22,21 @@ afterEach(() => {
   }
 });
 
+/** `repoForCheck` with its prod docs already read. */
+const prod = repoTemplate(async () => {
+  const repo = await repoForCheck();
+  await runCli(["check", GUIDE], capture(repo.dir).io);
+  return repo;
+});
+afterAll(async () => {
+  await prod.cleanup();
+});
+
 async function checkRepo(
-  extra: Readonly<Record<string, string>> = {},
+  extra?: Readonly<Record<string, string>>,
 ): Promise<TestRepo> {
-  const repo = await repoForCheck(extra);
+  const repo =
+    extra === undefined ? await prod.copy() : await repoForCheck(extra);
   repos.push(repo);
   return repo;
 }
@@ -192,7 +204,8 @@ describe("tulis check --base", () => {
     "exits 2 for a name it does not accept, and writes nothing",
     T,
     async () => {
-      const repo = await checkRepo();
+      const repo = await repoForCheck();
+      repos.push(repo);
       const blob = (await repo.git(["rev-parse", `HEAD:${GUIDE}`])).trim();
       const files = readdirSync(repo.dir).sort();
       const bad = [

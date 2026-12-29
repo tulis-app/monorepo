@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
 import type { CliIo } from "./cli-io.js";
@@ -99,6 +99,16 @@ export async function repoForCheck(
   await repo.createBranch("work");
   await repo.checkout("work");
   return repo;
+}
+
+/** How many prod commits have a saved index that a later run can use. */
+export function savedIndexCount(repo: TestRepo): number {
+  const cache = join(repo.dir, ".git", "tulis", "cache");
+  const indexes = join(cache, "indexes");
+  // Without its key the next run throws the whole cache away.
+  return existsSync(join(cache, "key.json")) && existsSync(indexes)
+    ? readdirSync(indexes).length
+    : 0;
 }
 
 /** Where `tulis index` saves the suggested word pairs in a test repo. */
