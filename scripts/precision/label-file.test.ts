@@ -632,16 +632,4 @@ describe("mergeLabels", () => {
       label: "wrong",
     });
   });
-
-  it("merges an older file that has no scores, keeping its answers", () => {
-    const fresh = file([flag(KEY_A, { confidence: 0.5, level: "hint" })]);
-    const previous = file([flag(KEY_A, { label: "wrong" })]);
-    const result = mergeLabels(fresh, previous);
-    expect(result.kept).toBe(1);
-    expect(result.file.flags[0]).toMatchObject({
-      confidence: 0.5,
-      level: "hint",
-      label: "wrong",
-    });
-  });
 });

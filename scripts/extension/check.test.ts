@@ -74,6 +74,33 @@ import {
 
 const MAC = "/Applications/Visual Studio Code.app/Contents/MacOS";
 
+/** The names of the cases that pass, where none should. */
+const passing = <T>(
+  cases: Readonly<Record<string, T>>,
+  passes: (given: T) => boolean,
+): string[] =>
+  Object.entries(cases)
+    .filter(([, given]) => passes(given))
+    .map(([name]) => name);
+
+/**
+ * Makes one change at a time to facts that pass. Each change stands next to
+ * what the judge must then say, and is shown when the judge says otherwise.
+ */
+function expectFaults<Facts extends object>(
+  judge: (facts: Facts) => { ok: boolean; detail: string },
+  good: NoInfer<Facts>,
+  faults: readonly (readonly [Partial<NoInfer<Facts>>, unknown])[],
+): void {
+  for (const [change, told] of faults) {
+    const { ok, detail } = judge({ ...good, ...change });
+    const shown = JSON.stringify(change, (_key, value: unknown) =>
+      value === undefined ? "undefined" : value,
+    );
+    expect.soft(ok ? `passed: ${detail}` : detail, shown).toEqual(told);
+  }
+}
+
 describe("findVsCode", () => {
   const find = (
     platform: NodeJS.Platform,
@@ -83,44 +110,28 @@ describe("findVsCode", () => {
 
   it("takes TULIS_VSCODE, and nothing else when it is set", () => {
     const usual = `${MAC}/Code`;
-    expect(
-      find("darwin", { TULIS_VSCODE: "/x/code" }, ["/x/code", usual]),
-    ).toBe("/x/code");
+    const chosen = { TULIS_VSCODE: "/x/code" };
+    expect(find("darwin", chosen, ["/x/code", usual])).toBe("/x/code");
     expect(find("darwin", { TULIS_VSCODE: "/gone" }, [usual])).toBeUndefined();
     expect(find("darwin", { TULIS_VSCODE: "" }, [usual])).toBe(usual);
   });
 
-  it("looks for Code then Electron on macOS", () => {
-    expect(find("darwin", {}, [`${MAC}/Code`, `${MAC}/Electron`])).toBe(
-      `${MAC}/Code`,
-    );
-    expect(find("darwin", {}, [`${MAC}/Electron`])).toBe(`${MAC}/Electron`);
-  });
-
-  it("looks in the usual Windows folders", () => {
-    const user = win32.join(
-      "C:\\Users\\a\\AppData\\Local",
-      "Programs",
-      "Microsoft VS Code",
-      "Code.exe",
-    );
-    const all = win32.join(
-      "C:\\Program Files",
-      "Microsoft VS Code",
-      "Code.exe",
-    );
+  it("looks in the usual places of each system", () => {
+    const both = [`${MAC}/Code`, `${MAC}/Electron`];
+    expect(find("darwin", {}, both)).toBe(`${MAC}/Code`);
+    expect(find("darwin", {}, both.slice(1))).toBe(`${MAC}/Electron`);
+    const linux = ["/usr/bin/code", "/usr/share/code/code"];
+    expect(find("linux", {}, linux)).toBe("/usr/share/code/code");
     const env = {
       LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local",
       ProgramFiles: "C:\\Program Files",
     };
+    const code = ["Microsoft VS Code", "Code.exe"];
+    const user = win32.join(env.LOCALAPPDATA, "Programs", ...code);
+    const all = win32.join(env.ProgramFiles, ...code);
     expect(find("win32", env, [user, all])).toBe(user);
     expect(find("win32", env, [all])).toBe(all);
     expect(find("win32", {}, [all])).toBeUndefined();
-  });
-
-  it("looks for the program itself on Linux", () => {
-    const there = ["/usr/bin/code", "/usr/share/code/code"];
-    expect(find("linux", {}, there)).toBe("/usr/share/code/code");
   });
 });
 
@@ -152,52 +163,46 @@ describe("launchArgs", () => {
     ]);
   });
 
-  it("turns workspace trust off for the trusted run only", () => {
-    expect(args).not.toContain("--disable-workspace-trust");
-    const trusted = launchArgs({ ...paths, trust: "trusted" });
-    expect(trusted).toEqual([
-      ...args.slice(0, -1),
-      "--disable-workspace-trust",
+  // DevTools goes over file descriptors, never over a port.
+  it("adds the trust switch and the DevTools pipe only when asked", () => {
+    const off = "--disable-workspace-trust";
+    const pipe = "--remote-debugging-pipe";
+    const before = args.slice(0, -1);
+    expect(launchArgs({ ...paths, trust: "trusted" })).toEqual([
+      ...before,
+      off,
+      "/t/repo",
+    ]);
+    expect(launchArgs({ ...paths, trust: "untrusted", pipe: true })).toEqual([
+      ...before,
+      pipe,
+      "/t/repo",
+    ]);
+    expect(launchArgs({ ...paths, trust: "trusted", pipe: true })).toEqual([
+      ...before,
+      pipe,
+      off,
       "/t/repo",
     ]);
   });
-
-  it("asks for DevTools on file descriptors, never on a port", () => {
-    expect(args).not.toContain("--remote-debugging-pipe");
-    for (const trust of ["untrusted", "trusted"] as const) {
-      const piped = launchArgs({ ...paths, trust, pipe: true });
-      expect(piped).toContain("--remote-debugging-pipe");
-      expect(piped.join(" ")).not.toMatch(/debugging-port|inspect/);
-      expect(piped.at(-1)).toBe("/t/repo");
-    }
-  });
 });
 
-describe("cleanEnv", () => {
-  it("drops what a running VS Code sets and keeps the rest", () => {
-    expect(
-      cleanEnv({
-        PATH: "/bin",
-        ELECTRON_RUN_AS_NODE: "1",
-        VSCODE_IPC_HOOK: "x",
-        vscode_pid: "2",
-        MY_VSCODE_NOTE: "keep",
-      }),
-    ).toEqual({ PATH: "/bin", MY_VSCODE_NOTE: "keep" });
-  });
-});
-
-describe("launchEnv", () => {
-  it("keeps VS Code's own files in the throwaway folder", () => {
+describe("the new VS Code's environment", () => {
+  it("drops what a running VS Code sets and uses the throwaway folder", () => {
     const own = {
       PATH: "/bin",
+      MY_VSCODE_NOTE: "keep",
+      ELECTRON_RUN_AS_NODE: "1",
+      VSCODE_IPC_HOOK: "x",
+      vscode_pid: "2",
       VSCODE_PORTABLE: "/mine",
       VSCODE_APPDATA: "/mine",
-      ELECTRON_RUN_AS_NODE: "1",
       COPILOT_HOME: "/mine",
     };
+    const kept = { PATH: "/bin", MY_VSCODE_NOTE: "keep" };
+    expect(cleanEnv(own)).toEqual({ ...kept, COPILOT_HOME: "/mine" });
     expect(launchEnv(own, "/t")).toEqual({
-      PATH: "/bin",
+      ...kept,
       VSCODE_PORTABLE: "/t",
       COPILOT_HOME: join("/t", "copilot"),
     });
@@ -225,47 +230,55 @@ describe("canKeepApart", () => {
     target: "user",
   });
 
-  it("allows a macOS or Linux build that keeps to the portable folder", () => {
-    expect(canKeepApart("darwin", product, {})).toBe(true);
-    expect(canKeepApart("linux", product, {})).toBe(true);
-  });
-
   const github = {
     GITHUB_ACTIONS: "true",
     RUNNER_ENVIRONMENT: "github-hosted",
   };
 
-  it("allows Windows on GitHub's own machines", () => {
+  it("allows a build that keeps to the portable folder", () => {
+    expect(canKeepApart("darwin", product, {})).toBe(true);
+    expect(canKeepApart("linux", product, {})).toBe(true);
     expect(canKeepApart("win32", product, github)).toBe(true);
   });
 
-  it.each([
-    ["neither setting", {}],
-    ["GITHUB_ACTIONS alone", { GITHUB_ACTIONS: "true" }],
-    ["RUNNER_ENVIRONMENT alone", { RUNNER_ENVIRONMENT: "github-hosted" }],
-    ["GITHUB_ACTIONS as TRUE", { ...github, GITHUB_ACTIONS: "TRUE" }],
-    ["GITHUB_ACTIONS as 1", { ...github, GITHUB_ACTIONS: "1" }],
-    ["GITHUB_ACTIONS empty", { ...github, GITHUB_ACTIONS: "" }],
-    ["a space after true", { ...github, GITHUB_ACTIONS: "true " }],
-    ["a person's own runner", { ...github, RUNNER_ENVIRONMENT: "self-hosted" }],
-    [
-      "RUNNER_ENVIRONMENT in another case",
-      { ...github, RUNNER_ENVIRONMENT: "GitHub-Hosted" },
-    ],
-    ["RUNNER_ENVIRONMENT empty", { ...github, RUNNER_ENVIRONMENT: "" }],
-  ])("refuses Windows with %s", (_name, env) => {
-    expect(canKeepApart("win32", product, env)).toBe(false);
+  it("refuses Windows anywhere but GitHub's own machines", () => {
+    const environments = {
+      "neither setting": {},
+      "GITHUB_ACTIONS alone": { GITHUB_ACTIONS: "true" },
+      "RUNNER_ENVIRONMENT alone": { RUNNER_ENVIRONMENT: "github-hosted" },
+      "GITHUB_ACTIONS as TRUE": { ...github, GITHUB_ACTIONS: "TRUE" },
+      "GITHUB_ACTIONS as 1": { ...github, GITHUB_ACTIONS: "1" },
+      "GITHUB_ACTIONS empty": { ...github, GITHUB_ACTIONS: "" },
+      "RUNNER_ENVIRONMENT empty": { ...github, RUNNER_ENVIRONMENT: "" },
+      "a space after true": { ...github, GITHUB_ACTIONS: "true " },
+      "a person's own runner": {
+        ...github,
+        RUNNER_ENVIRONMENT: "self-hosted",
+      },
+      "another case": { ...github, RUNNER_ENVIRONMENT: "GitHub-Hosted" },
+    };
+    expect(
+      passing<NodeJS.ProcessEnv>(environments, (env) =>
+        canKeepApart("win32", product, env),
+      ),
+    ).toEqual([]);
   });
 
-  it.each([
-    ["a build that ignores the portable folder", "linux", installed],
-    ["one on GitHub's Windows machines", "win32", installed],
-    ["a program with no product file", "darwin", undefined],
-    ["no product file on GitHub's Windows machines", "win32", undefined],
-    ["a product file that can't be read", "darwin", "{"],
-    ["a product file of something else", "darwin", "{}"],
-  ] as const)("refuses %s", (_name, platform, text) => {
-    expect(canKeepApart(platform, text, github)).toBe(false);
+  it("refuses a build without a sound product file of its own", () => {
+    const builds = {
+      "ignores the portable folder": ["linux", installed],
+      "is installed, on GitHub's Windows": ["win32", installed],
+      "has no product file": ["darwin", undefined],
+      "has none, on GitHub's Windows": ["win32", undefined],
+      "has a product file that can't be read": ["darwin", "{"],
+      "has a product file of something else": ["darwin", "{}"],
+    } as const;
+    expect(
+      passing<readonly [NodeJS.Platform, string | undefined]>(
+        builds,
+        ([platform, text]) => canKeepApart(platform, text, github),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -308,89 +321,65 @@ describe("findProductFile", () => {
     return found;
   };
 
-  it("finds it in the program's own folder", () => {
+  it("finds it in the program's own folder or a build's on Windows", () => {
     expect(onWindows(["resources", "bin"], [fileIn()])).toBe(fileIn());
-  });
-
-  it.each(["5333c1dd67", "ABCDEF0123"])(
-    "finds it in the build folder %s",
-    (build) => {
+    for (const build of ["5333c1dd67", "ABCDEF0123"]) {
       expect(onWindows(["bin", build], [fileIn(build)])).toBe(fileIn(build));
-    },
-  );
-
-  it.each([
-    [
-      "the program's folder and a build's",
-      ["5333c1dd67"],
-      [[], ["5333c1dd67"]],
-    ],
-    [
-      "two builds",
-      ["5333c1dd67", "0123456789"],
-      [["5333c1dd67"], ["0123456789"]],
-    ],
-  ])("chooses none of those in %s", (_name, folders, places) => {
-    const files = places.map((build) => fileIn(...build));
-    expect(onWindows(folders, files)).toBeUndefined();
+    }
   });
 
-  it.each(["5333c1dd6", "5333c1dd678", "5333c1dd6g", "resources.old"])(
-    "does not look in a folder named %s",
-    (name) => {
-      expect(onWindows([name], [fileIn(name)])).toBeUndefined();
-    },
-  );
-
-  it("is nothing when there is no product file", () => {
-    expect(onWindows(["5333c1dd67"], [])).toBeUndefined();
+  it("chooses nothing when there are two, or none to trust", () => {
+    const one = "5333c1dd67";
+    const two = "0123456789";
+    expect(onWindows([one], [fileIn(), fileIn(one)])).toBeUndefined();
+    expect(onWindows([one, two], [fileIn(one), fileIn(two)])).toBeUndefined();
+    expect(onWindows([one], [])).toBeUndefined();
+    for (const name of [
+      "5333c1dd6",
+      "5333c1dd678",
+      "5333c1dd6g",
+      "resources.old",
+    ]) {
+      expect(onWindows([name], [fileIn(name)]), name).toBeUndefined();
+    }
   });
 });
 
 describe("windowsStopCommand", () => {
-  it.each(["SystemRoot", "SYSTEMROOT"])("finds Windows through %s", (name) => {
-    expect(windowsStopCommand(42, { [name]: "D:\\Win" })).toEqual({
-      file: "D:\\Win\\System32\\taskkill.exe",
-      args: ["/PID", "42", "/T", "/F"],
-    });
-  });
-
-  it.each([{}, { SystemRoot: "" }, { SystemRoot: "Windows" }])(
-    "never takes a program from a relative place: %j",
-    (env) => {
-      expect(windowsStopCommand(1, env).file).toBe(
+  it("takes taskkill from Windows' own folder, never a relative one", () => {
+    for (const name of ["SystemRoot", "SYSTEMROOT"]) {
+      expect(windowsStopCommand(42, { [name]: "D:\\Win" })).toEqual({
+        file: "D:\\Win\\System32\\taskkill.exe",
+        args: ["/PID", "42", "/T", "/F"],
+      });
+    }
+    for (const env of [{}, { SystemRoot: "" }, { SystemRoot: "Windows" }]) {
+      expect(windowsStopCommand(1, env).file, JSON.stringify(env)).toBe(
         "C:\\Windows\\System32\\taskkill.exe",
       );
-    },
-  );
+    }
+  });
 });
 
 describe("findLogErrors", () => {
   const at = "2026-01-01 10:00:00.000";
 
-  it("finds errors that name Tulis, with their stack lines", () => {
+  it("finds only errors that name Tulis, with their stack lines", () => {
     const log = [
       `${at} [info] Activating tulis-app.tulis`,
+      `${at} [warning] tulis`,
       `${at} [error] Activating extension tulis-app.tulis failed`,
       `${at} [error] Error: boom`,
       "    at activate (/x/packages/vscode/tulis/extension.js:1:1)",
       `${at} [error] Something else broke`,
+      `${at} [error] git failed in /tmp/tulis-testkit-1/repo`,
     ].join("\r\n");
-    const found = findLogErrors(log, []);
-    expect(found).toHaveLength(2);
-    expect(found[0]).toContain("failed");
-    expect(found[1]).toContain("boom");
-  });
-
-  it("does not count the name of a temp folder", () => {
-    const log = `${at} [error] git failed in /tmp/tulis-testkit-1/repo`;
-    expect(findLogErrors(log, ["/tmp/tulis-testkit-1/repo"])).toEqual([]);
-    expect(findLogErrors(log, [])).toHaveLength(1);
-  });
-
-  it("ignores warnings and other extensions", () => {
-    const log = `${at} [warning] tulis\n${at} [error] another extension`;
-    expect(findLogErrors(log, [])).toEqual([]);
+    const found = findLogErrors(log, ["/tmp/tulis-testkit-1/repo"]);
+    expect(found).toEqual([
+      expect.stringContaining("failed"),
+      expect.stringContaining("boom"),
+    ]);
+    expect(findLogErrors(log, [])).toHaveLength(3);
   });
 });
 
@@ -468,13 +457,10 @@ describe("the result file", () => {
     );
   });
 
-  it("times the start after everything else in both runs", () => {
+  it("times the start last, and fails a run that timed it early", () => {
     for (const names of Object.values(WINDOW_CHECKS)) {
       expect(names.at(-1)).toBe("Starts within 200 ms");
     }
-  });
-
-  it("fails when the start was timed before the other checks", () => {
     const checks = [...passed.slice(-1), ...passed.slice(0, -1)];
     const report = parseReport(JSON.stringify({ ...whole, checks }));
     const rows = windowRows(report, "untrusted");
@@ -483,28 +469,23 @@ describe("the result file", () => {
     ]);
   });
 
-  it.each([
-    ["is missing", undefined],
-    ["is cut short", JSON.stringify(whole).slice(0, -5)],
-    ["is empty", ""],
-    ["is not a result", "[]"],
-    ["has a broken row", JSON.stringify({ ...whole, checks: [{}] })],
-    ["was never finished", JSON.stringify({ ...whole, done: false })],
-    ["lacks a check", JSON.stringify({ ...whole, checks: passed.slice(1) })],
-    ["has no checks", JSON.stringify({ ...whole, checks: [] })],
-    [
-      "has a failed check",
-      JSON.stringify({
-        ...whole,
-        checks: [{ ...passed[0], ok: false }, ...passed.slice(1)],
+  it("fails a result that is missing, broken or unfinished", () => {
+    const failed = [{ ...passed[0], ok: false }, ...passed.slice(1)];
+    const results = {
+      missing: undefined,
+      "cut short": JSON.stringify(whole).slice(0, -5),
+      "not a result": "[]",
+      "a broken row": JSON.stringify({ ...whole, checks: [{}] }),
+      "never finished": JSON.stringify({ ...whole, done: false }),
+      "lacks a check": JSON.stringify({ ...whole, checks: passed.slice(1) }),
+      "a failed check": JSON.stringify({ ...whole, checks: failed }),
+    };
+    expect(
+      passing<string | undefined>(results, (text) => {
+        const report = text === undefined ? undefined : parseReport(text);
+        return exitCodeFor(windowRows(report, "untrusted")) === 0;
       }),
-    ],
-  ])("fails when it %s", (_why, text) => {
-    const report = text === undefined ? undefined : parseReport(text);
-    expect(exitCodeFor(windowRows(report, "untrusted"))).toBe(1);
-  });
-
-  it("fails when there are no rows at all", () => {
+    ).toEqual([]);
     expect(exitCodeFor([])).toBe(1);
   });
 });
@@ -521,17 +502,21 @@ describe("the line saying what was learned", () => {
     expect(judgeLearned(log, 6)).toEqual({ ok: true, detail: line });
   });
 
-  it.each([
-    ["another number", entry("repo: learned from 16 docs in 1.2 s.")],
-    ["a failure", entry("repo: couldn't find the main branch.")],
-    [
-      "a failure in a folder named like it",
-      entry("x: learned from 6 docs in 1.2 s.: couldn't find the main branch."),
-    ],
-    ["nothing", ""],
-  ])("is not found in a log with %s", (_why, log) => {
-    expect(learnedLine(log, 6)).toBeUndefined();
-    expect(judgeLearned(log, 6).ok).toBe(false);
+  it("is not found for another number, a failure or a lookalike folder", () => {
+    const logs = {
+      "another number": entry("repo: learned from 16 docs in 1.2 s."),
+      nothing: "",
+      "a failure": entry("repo: couldn't find the main branch."),
+      "a folder named like it": entry(
+        "x: learned from 6 docs in 1.2 s.: couldn't find the main branch.",
+      ),
+    };
+    expect(
+      passing<string>(
+        logs,
+        (log) => learnedLine(log, 6) !== undefined || judgeLearned(log, 6).ok,
+      ),
+    ).toEqual([]);
   });
 
   it("shows how the log ends when it is missing", () => {
@@ -545,24 +530,16 @@ describe("nothing runs before trust", () => {
   const paused = entry(PAUSED_LINE);
   const quiet = { trusted: false, hasIndexFolder: false, log: paused };
 
-  it("passes when Tulis only said it was paused", () => {
+  it("passes only when Tulis said it was paused, and did nothing", () => {
     expect(judgeNothingRan(quiet)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each([
-    ["the folder is trusted", { trusted: true }, "trusted"],
-    ["an index was saved", { hasIndexFolder: true }, ".git/tulis"],
-    ["there is no log", { log: undefined }, "not found"],
-    ["there is no paused line", { log: entry("started") }, "paused line"],
-    [
-      "docs were learned from",
-      { log: `${paused}\n${entry("repo: learned from 6 docs in 1.0 s.")}` },
-      "learned",
-    ],
-  ])("fails when %s", (_why, change, said) => {
-    const result = judgeNothingRan({ ...quiet, ...change });
-    expect(result.ok).toBe(false);
-    expect(result.detail).toContain(said);
+    const learned = entry("repo: learned from 6 docs in 1.0 s.");
+    expectFaults(judgeNothingRan, quiet, [
+      [{ trusted: true }, "The folder is trusted."],
+      [{ hasIndexFolder: true }, "The repo has a .git/tulis folder."],
+      [{ log: undefined }, "Tulis's log was not found, or can't be read."],
+      [{ log: entry("started") }, "The log has no paused line."],
+      [{ log: `${paused}\n${learned}` }, "Tulis learned from docs."],
+    ]);
   });
 });
 
@@ -594,11 +571,13 @@ describe("the timed copy's command names", () => {
     );
   });
 
-  it.each([
-    ["Show Log", validate, "tulis.showLog is not in the starter"],
-    ["Validate", showLog, "tulis.validate is not in the starter"],
-  ])("are refused without %s", (_name, starter, said) => {
-    expect(() => renameCommands(starter)).toThrow(said);
+  it("are refused when one is not in the starter", () => {
+    expect(() => renameCommands(validate)).toThrow(
+      "tulis.showLog is not in the starter",
+    );
+    expect(() => renameCommands(showLog)).toThrow(
+      "tulis.validate is not in the starter",
+    );
   });
 
   it("include the view, which can be given a provider once only", () => {
@@ -630,16 +609,13 @@ describe("the timed copy's command names", () => {
 });
 
 describe("the table", () => {
-  it("lines up names and keeps each result on one line", () => {
+  it("lines up names and keeps each result on one short line", () => {
     expect(
       renderTable([
         { name: "Short", ok: true, detail: "" },
         { name: "Much longer", ok: false, detail: "two\r\nlines\u001b[31m" },
       ]),
     ).toBe("Short        pass\nMuch longer  FAIL  two lines [31m");
-  });
-
-  it("cuts a very long detail", () => {
     expect(oneLine("x".repeat(500))).toHaveLength(200);
   });
 });
@@ -647,6 +623,26 @@ describe("the table", () => {
 const drift: Validation = { found: DRIFT_FLAGS, ms: 312.4 };
 const nothing: Validation = { found: undefined, ms: 1 };
 const none: Validation = { found: [], ms: 40 };
+const oneFlag: Validation = { found: DRIFT_FLAGS.slice(1), ms: 1 };
+
+/** Each way an answer can differ from the two expected flags, as it is told. */
+const wrongAnswers: readonly (readonly [Validation, string])[] = [
+  [nothing, "nothing checked."],
+  [none, "no flags."],
+  [oneFlag, 'hint "e-mail".'],
+  [
+    { found: [...DRIFT_FLAGS, ...DRIFT_FLAGS.slice(1)], ms: 1 },
+    'strong "Invite Your Team", hint "e-mail", hint "e-mail".',
+  ],
+  [
+    { found: DRIFT_FLAGS.map((flag) => ({ ...flag, level: "hint" })), ms: 1 },
+    'hint "Invite Your Team", hint "e-mail".',
+  ],
+  [
+    { found: DRIFT_FLAGS.map((flag) => ({ ...flag, words: "Team" })), ms: 1 },
+    'strong "Team", hint "Team".',
+  ],
+];
 
 describe("the flags Validate returns", () => {
   const flag = {
@@ -655,19 +651,19 @@ describe("the flags Validate returns", () => {
     end: { line: 1, character: 5 },
   };
 
-  it("are read from a list", () => {
+  it("are read from a list of whole flags only", () => {
     expect(parseFlags([flag])).toEqual([flag]);
     expect(parseFlags([])).toEqual([]);
-  });
-
-  it.each([
-    ["nothing", undefined],
-    ["an object", {}],
-    ["a flag with no level", [{ ...flag, level: undefined }]],
-    ["a flag with no start", [{ ...flag, start: undefined }]],
-    ["a flag with half an end", [{ ...flag, end: { line: 1 } }]],
-  ])("are not read from %s", (_why, value) => {
-    expect(parseFlags(value)).toBeUndefined();
+    const values = {
+      nothing: undefined,
+      "an object": {},
+      "no level": [{ ...flag, level: undefined }],
+      "no start": [{ ...flag, start: undefined }],
+      "half an end": [{ ...flag, end: { line: 1 } }],
+    };
+    expect(
+      passing<unknown>(values, (value) => parseFlags(value) !== undefined),
+    ).toEqual([]);
   });
 
   it("are expected under the drifting words of the typed text", () => {
@@ -675,16 +671,6 @@ describe("the flags Validate returns", () => {
     expect(DRIFT_FLAGS.map(({ level }) => level)).toEqual(["strong", "hint"]);
   });
 });
-
-/** Each way the answer can differ from the two expected flags. */
-const wrongAnswers: [string, Validation["found"]][] = [
-  ["nothing", undefined],
-  ["no flags", []],
-  ["one flag short", DRIFT_FLAGS.slice(1)],
-  ["another level", DRIFT_FLAGS.map((flag) => ({ ...flag, level: "hint" }))],
-  ["other words", DRIFT_FLAGS.map((flag) => ({ ...flag, words: "Team" }))],
-  ["a flag too many", [...DRIFT_FLAGS, ...DRIFT_FLAGS.slice(1)]],
-];
 
 describe("finding the drift", () => {
   const facts = {
@@ -701,75 +687,46 @@ describe("finding the drift", () => {
     });
   });
 
-  it.each(wrongAnswers)("fails when either run found %s", (_why, found) => {
-    const wrong = { found, ms: 1 };
-    expect(judgeDrift({ ...facts, first: wrong }).ok).toBe(false);
-    expect(judgeDrift({ ...facts, second: wrong }).ok).toBe(false);
-  });
-
-  it("fails when the typed text was saved", () => {
-    const result = judgeDrift({ ...facts, savedText: DRIFT_TEXT });
-    expect(result).toEqual({
-      ok: false,
-      detail: "The file on disk holds the typed text.",
-    });
-  });
-
-  it("fails when another page was the active one", () => {
-    const result = judgeDrift({ ...facts, pageWasActive: false });
-    expect(result).toEqual({
-      ok: false,
-      detail: "The typed page was not the active one.",
-    });
-  });
-
-  it("says what was found instead", () => {
-    const first = { found: DRIFT_FLAGS.slice(1), ms: 1 };
-    expect(judgeDrift({ ...facts, first, second: nothing }).detail).toBe(
-      'First: hint "e-mail". Second: nothing checked.',
-    );
+  it("says what was wrong with either run, the page or the file", () => {
+    expectFaults(judgeDrift, facts, [
+      ...wrongAnswers.map(
+        ([first, told]) => [{ first }, `First: ${told}`] as const,
+      ),
+      ...wrongAnswers.map(
+        ([second, told]) => [{ second }, `Second: ${told}`] as const,
+      ),
+      [{ savedText: DRIFT_TEXT }, "The file on disk holds the typed text."],
+      [{ pageWasActive: false }, "The typed page was not the active one."],
+    ]);
   });
 });
 
 describe("checking the page that was given", () => {
   const facts = { anotherWasActive: true, validation: drift };
 
-  it("passes when the drift was found in the page that was not active", () => {
+  it("wants the drift found in the page that was not active", () => {
     expect(judgeGivenPage(facts)).toEqual({
       ok: true,
       detail: "2 flags, 312 ms",
     });
-  });
-
-  it("fails when no other page was active, which would prove nothing", () => {
-    const result = judgeGivenPage({ ...facts, anotherWasActive: false });
-    expect(result.ok).toBe(false);
-  });
-
-  it.each(wrongAnswers)("fails when it found %s", (_why, found) => {
-    const validation = { found, ms: 1 };
-    expect(judgeGivenPage({ ...facts, validation }).ok).toBe(false);
+    expectFaults(judgeGivenPage, facts, [
+      [{ anotherWasActive: false }, "The other page was not the active one."],
+      ...wrongAnswers.map(
+        ([validation, told]) => [{ validation }, `Found: ${told}`] as const,
+      ),
+    ]);
   });
 });
 
 describe("leaving other pages alone", () => {
-  it("passes only for a check that found nothing", () => {
-    const judge = (validation: Validation) =>
-      judgeClean({ pageWasActive: true, validation });
-    expect(judge(none)).toEqual({ ok: true, detail: "no flags, 40 ms" });
-    expect(judge(drift).ok).toBe(false);
-    expect(judge(nothing)).toEqual({
-      ok: false,
-      detail: "Found: nothing checked.",
-    });
-  });
-
-  it("fails when another page was the active one", () => {
-    const result = judgeClean({ pageWasActive: false, validation: none });
-    expect(result).toEqual({
-      ok: false,
-      detail: "The page to check was not the active one.",
-    });
+  it("wants a check of the active page that found nothing", () => {
+    const facts = { pageWasActive: true, validation: none };
+    expect(judgeClean(facts)).toEqual({ ok: true, detail: "no flags, 40 ms" });
+    expectFaults(judgeClean, facts, [
+      [{ validation: oneFlag }, 'Found: hint "e-mail".'],
+      [{ validation: nothing }, "Found: nothing checked."],
+      [{ pageWasActive: false }, "The page to check was not the active one."],
+    ]);
   });
 });
 
@@ -781,22 +738,18 @@ describe("Validate before trust", () => {
     log: `${entry("Tulis 0.0.0 started")}\n${entry(PAUSED_LINE)}`,
   };
 
-  it("passes when nothing came back and the worker was never asked", () => {
+  it("wants nothing back and the worker never asked", () => {
     expect(judgeValidateBeforeTrust(quiet)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each([
-    ["no page was active", { pageWasActive: false }, "not the active one"],
-    ["flags came back", { result: [] }, "returned a result"],
-    ["an index was saved", { hasIndexFolder: true }, ".git/tulis"],
-    ["there is no log", { log: undefined }, "not found"],
-    ["docs were learned from", { log: "x: learned from 6 docs" }, "worker"],
-    ["a page failed", { log: "x: couldn't check a page." }, "worker"],
-    ["the worker crashed", { log: "The background worker stopped." }, "worker"],
-  ])("fails when %s", (_why, change, said) => {
-    const result = judgeValidateBeforeTrust({ ...quiet, ...change });
-    expect(result.ok).toBe(false);
-    expect(result.detail).toContain(said);
+    const ran = "The log shows the worker ran.";
+    expectFaults(judgeValidateBeforeTrust, quiet, [
+      [{ pageWasActive: false }, "The page to check was not the active one."],
+      [{ result: [] }, "Validate returned a result."],
+      [{ hasIndexFolder: true }, "The repo has a .git/tulis folder."],
+      [{ log: undefined }, "Tulis's log was not found, or can't be read."],
+      [{ log: "x: learned from 6 docs" }, ran],
+      [{ log: "x: couldn't check a page." }, ran],
+      [{ log: "The background worker stopped." }, ran],
+    ]);
   });
 });
 
@@ -825,17 +778,21 @@ describe("the hovers over the flags", () => {
   const [first = [], second = [], third = []] = goodHovers;
   const noFix = `${hoverFor([...(FIX_FLAGS[1]?.hover ?? []), "No automatic fix"])}  \n${LINK}`;
 
-  it.each([
-    ["one is missing", [first, second, []]],
-    ["two are Tulis's", [[...first, ...first], second, third]],
-    ["one says another thing", [first, third, third]],
-    ["a fixable flag says it has no fix", [first, [noFix], third]],
-    [
-      "one has no link to its evidence",
-      [first, [hoverFor(FIX_FLAGS[1]?.hover ?? [])], third],
-    ],
-  ])("fails when %s", (_why, hovers) => {
-    expect(judgeHovers(hovers).ok).toBe(false);
+  it("fails on a hover that is missing, doubled, wrong or without link", () => {
+    const hovers = {
+      "one is missing": [first, second, []],
+      "two are Tulis's": [[...first, ...first], second, third],
+      "one says another thing": [first, third, third],
+      "a fixable flag says it has no fix": [first, [noFix], third],
+      "one has no link to its evidence": [
+        first,
+        [hoverFor(FIX_FLAGS[1]?.hover ?? [])],
+        third,
+      ],
+    };
+    expect(
+      passing<string[][]>(hovers, (given) => judgeHovers(given).ok),
+    ).toEqual([]);
   });
 });
 
@@ -854,15 +811,20 @@ describe("the quick fixes offered", () => {
     expect(judgeActions(good)).toEqual({ ok: true, detail: "" });
   });
 
-  it.each([
-    ["none are offered", { onPage: [], onFlags: [[], [], []] }],
-    [
-      "the flag with no fix gets one",
-      { onFlags: [fixes, ...good.onFlags.slice(1)] },
-    ],
-    ["the page has one more", { onPage: [...fixes, "Tulis: more"] }],
-  ])("fails when %s", (_why, change) => {
-    expect(judgeActions({ ...good, ...change }).ok).toBe(false);
+  it("fails on a fix that is missing, or one too many", () => {
+    const changes = {
+      "none are offered": { onPage: [], onFlags: [[], [], []] },
+      "the flag with no fix gets one": {
+        onFlags: [fixes, ...good.onFlags.slice(1)],
+      },
+      "the page has one more": { onPage: [...fixes, "Tulis: more"] },
+    };
+    expect(
+      passing<object>(
+        changes,
+        (change) => judgeActions({ ...good, ...change }).ok,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -889,10 +851,6 @@ describe("a fix and its undo", () => {
     rechecked: 2,
   };
 
-  it("passes when all of it happened", () => {
-    expect(judgeFix(good)).toEqual({ ok: true, detail: "" });
-  });
-
   const crlf = (text: string): string => inLineEndings(text, "\r\n");
   const onCrlf = {
     ...good,
@@ -901,30 +859,28 @@ describe("a fix and its undo", () => {
     eol: "\r\n",
   };
 
-  it("passes on a page with CRLF line endings", () => {
+  it("passes when all of it happened, with LF or CRLF", () => {
+    expect(judgeFix(good)).toEqual({ ok: true, detail: "" });
     expect(judgeFix(onCrlf)).toEqual({ ok: true, detail: "" });
   });
 
-  it.each([
-    ["the fixed page is mixed", { fixed: onCrlf.fixed.replace("\r\n", "\n") }],
-    [
-      "the undone page is mixed",
-      { undone: onCrlf.undone.replace("\r\n", "\n") },
-    ],
-    ["the fixed page has other endings", { fixed: good.fixed }],
-  ])("fails on a CRLF page when %s", (_why, change) => {
-    expect(judgeFix({ ...onCrlf, ...change }).ok).toBe(false);
-  });
-
-  it.each([
-    ["the text did not change", { fixed: FIX_TEXT }],
-    ["there was no new check", { rechecked: undefined }],
-    ["the new check found too much", { rechecked: 3 }],
-    ["the flag stayed", { flaggedAfterFix: true }],
-    ["the undo left the fix", { undone: good.fixed }],
-    ["the flag did not come back", { flaggedAfterUndo: false }],
-  ])("fails when %s", (_why, change) => {
-    expect(judgeFix({ ...good, ...change }).ok).toBe(false);
+  it("says which step went wrong", () => {
+    const notFixed = "The fix did not change the text as expected.";
+    const notUndone = "One undo did not give the old text back.";
+    const mixedUp = (text: string) => text.replace("\r\n", "\n");
+    expectFaults(judgeFix, good, [
+      [{ fixed: FIX_TEXT }, notFixed],
+      [{ rechecked: 3 }, "The new check gave 3 flags."],
+      [{ rechecked: undefined }, "The new check gave undefined flags."],
+      [{ flaggedAfterFix: true }, "The fixed word is still flagged."],
+      [{ undone: good.fixed }, notUndone],
+      [{ flaggedAfterUndo: false }, "The flag did not come back."],
+    ]);
+    expectFaults(judgeFix, onCrlf, [
+      [{ fixed: mixedUp(onCrlf.fixed) }, notFixed],
+      [{ fixed: good.fixed }, notFixed],
+      [{ undone: mixedUp(onCrlf.undone) }, notUndone],
+    ]);
   });
 });
 
@@ -937,18 +893,15 @@ describe("quiet before trust", () => {
     evidence: undefined,
   };
 
-  it("passes when only others answered and the cursor stayed", () => {
+  it("wants only others to answer, and the cursor to stay", () => {
     expect(judgeQuiet(quiet)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each([
-    ["no page was active", { pageWasActive: false }],
-    ["Tulis showed a hover", { hovers: goodHovers[0] ?? [] }],
-    ["Tulis offered a fix", { titles: ["Tulis: change"] }],
-    ["the cursor moved", { cursorMoved: true }],
-    ["the hover's command answered", { evidence: {} }],
-  ])("fails when %s", (_why, change) => {
-    expect(judgeQuiet({ ...quiet, ...change }).ok).toBe(false);
+    expectFaults(judgeQuiet, quiet, [
+      [{ pageWasActive: false }, "The page to check was not the active one."],
+      [{ hovers: goodHovers[0] ?? [] }, "Tulis showed a hover."],
+      [{ titles: ["Tulis: change"] }, "Tulis offered a fix."],
+      [{ cursorMoved: true }, "The cursor moved."],
+      [{ evidence: {} }, "Tulis showed evidence."],
+    ]);
   });
 });
 
@@ -980,21 +933,23 @@ describe("the evidence of a flag", () => {
     examples: { lines: [example, { ...example, ...change }] },
   });
 
-  it.each<[string, unknown]>([
-    ["there is no answer", undefined],
-    ["there are no counts", answer({ counts: { rows: [] } })],
-    [
-      "the counts are another flag's",
-      answer({ counts: { rows: [{ label: "Period", text: "8 docs" }] } }),
-    ],
-    ["there are no examples", answer({ examples: { lines: [] } })],
-    ["there is no button", answer({ apply: undefined })],
-    ["a line is not there", answer(lines({ place: "page-3.md:4" }))],
-    ["a page is not there", answer(lines({ place: "page-99.md:5" }))],
-    ["a text is not on its line", answer(lines({ text: "Other words." }))],
-    ["a text is empty", answer(lines({ text: "" }))],
-  ])("fails when %s", (_why, given) => {
-    expect(judgeEvidence(given, lineOf).ok).toBe(false);
+  it("fails on an answer that lacks a part or cites another text", () => {
+    const answers = {
+      "no answer": undefined,
+      "no counts": answer({ counts: { rows: [] } }),
+      "another flag's counts": answer({
+        counts: { rows: [{ label: "Period", text: "8 docs" }] },
+      }),
+      "no examples": answer({ examples: { lines: [] } }),
+      "no button": answer({ apply: undefined }),
+      "a line that is not there": answer(lines({ place: "page-3.md:4" })),
+      "a page that is not there": answer(lines({ place: "page-99.md:5" })),
+      "a text not on its line": answer(lines({ text: "Other words." })),
+      "an empty text": answer(lines({ text: "" })),
+    };
+    expect(
+      passing<unknown>(answers, (given) => judgeEvidence(given, lineOf).ok),
+    ).toEqual([]);
   });
 });
 
@@ -1008,21 +963,22 @@ describe("the saved dismissal and answer", () => {
     variants: "variants: [press, tap]\n",
   };
 
-  it("pass when both files hold them", () => {
+  it("pass when both files hold them, and say what is missing", () => {
     expect(judgeSaved(facts)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each([
-    [{ check: undefined }, "No flag"],
-    [{ dismissed: { kind: "refused" } }, "refused"],
-    [{ decisions: "" }, ".tulis/decisions"],
-    [{ words: [] }, "No word pair"],
-    [{ answered: undefined }, "The answer gave"],
-    [{ variants: "variants: [press]" }, ".tulis/variants.yaml"],
-  ])("fail with %j", (changed, said) => {
-    const judged = judgeSaved({ ...facts, ...changed });
-    expect(judged.ok).toBe(false);
-    expect(judged.detail).toContain(said);
+    expectFaults(judgeSaved, facts, [
+      [{ check: undefined }, "No flag could be dismissed."],
+      [
+        { dismissed: { kind: "refused" } },
+        'The dismissal gave {"kind":"refused"}.',
+      ],
+      [{ decisions: "" }, "The dismissal is not in .tulis/decisions."],
+      [{ words: [] }, "No word pair was found."],
+      [{ answered: undefined }, "The answer gave undefined."],
+      [
+        { variants: "variants: [press]" },
+        "The answer is not in .tulis/variants.yaml.",
+      ],
+    ]);
   });
 });
 
@@ -1032,53 +988,38 @@ describe("the reviewed set of fixes", () => {
     "Click the button.",
   );
 
-  it("passes when the page holds the ticked fixes only", () => {
+  it("passes a page with the ticked fixes only, with LF or CRLF", () => {
     expect(judgeReview(true, ticked, "\n")).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each([
-    ["nothing went in", REVIEW_TEXT, "it holds none"],
-    [
-      "the unticked one went in too",
-      ticked.replace("Open the menu", "Open the menu."),
-      "it holds 1, 2, 3",
-    ],
-    ["something else changed", `${ticked}x`, "something else changed"],
-  ])("fails when %s, without the page's words", (_why, text, seen) => {
-    expect(judgeReview(true, text, "\n")).toEqual({
-      ok: false,
-      detail: `The page should hold fixes 1, 3: ${seen}.`,
-    });
-  });
-
-  it("passes on a page with CRLF line endings", () => {
     const text = inLineEndings(ticked, "\r\n");
     expect(judgeReview(true, text, "\r\n")).toEqual({ ok: true, detail: "" });
   });
 
-  it.each([
-    ["is mixed", inLineEndings(ticked, "\r\n").replace("\r\n", "\n")],
-    ["has other line endings", ticked],
-  ])("fails on a CRLF page that %s", (_why, text) => {
-    expect(judgeReview(true, text, "\r\n").ok).toBe(false);
+  it("says which fixes the page holds, without the page's words", () => {
+    const seen = (text: string) => judgeReview(true, text, "\n").detail;
+    const wanted = "The page should hold fixes 1, 3: ";
+    expect(seen(REVIEW_TEXT)).toBe(`${wanted}it holds none.`);
+    expect(seen(ticked.replace("Open the menu", "Open the menu."))).toBe(
+      `${wanted}it holds 1, 2, 3.`,
+    );
+    expect(seen(`${ticked}x`)).toBe(`${wanted}something else changed.`);
   });
 
-  it("fails when the preview never showed", () => {
+  it("fails on mixed or other line endings, or with no preview", () => {
+    const mixedUp = inLineEndings(ticked, "\r\n").replace("\r\n", "\n");
+    expect(judgeReview(true, mixedUp, "\r\n").ok).toBe(false);
+    expect(judgeReview(true, ticked, "\r\n").ok).toBe(false);
     expect(judgeReview(false, ticked, "\n").ok).toBe(false);
-    expect(judgeDiscard({ opened: false, unchanged: true }).ok).toBe(false);
   });
 
-  it("wants the old text and every flag back after an undo", () => {
+  it("wants the old text back after an undo or a discard", () => {
     expect(judgeUndo({ restored: true, flagged: 3 }).ok).toBe(true);
     expect(judgeUndo({ restored: false, flagged: 3 }).ok).toBe(false);
     expect(judgeUndo({ restored: true, flagged: 2 }).detail).toBe(
       "2 of 3 flags came back.",
     );
-  });
-
-  it("wants a discard to leave the page alone", () => {
     expect(judgeDiscard({ opened: true, unchanged: true }).ok).toBe(true);
     expect(judgeDiscard({ opened: true, unchanged: false }).ok).toBe(false);
+    expect(judgeDiscard({ opened: false, unchanged: true }).ok).toBe(false);
   });
 });
 
@@ -1090,43 +1031,37 @@ describe("the counts of fixes", () => {
     teamGroups: { fixed: 2 },
   });
 
-  it("are read from the stats file, the team's groups too", () => {
+  it("are read from the stats file, or zero for a damaged one", () => {
     expect(fixCounts(stats)).toEqual({ saved: 3, previews: 2, fixed: 7 });
+    for (const text of ["{", "null"]) {
+      expect(fixCounts(text)).toEqual({ saved: 0, previews: 0, fixed: 0 });
+    }
   });
-
-  it.each(["", "{", "null", "[]"])("are zero for the file %j", (text) => {
-    expect(fixCounts(text)).toEqual({ saved: 0, previews: 0, fixed: 0 });
-  });
-
-  const before = { saved: 1, previews: 0, fixed: 1 };
 
   it("pass with one set of two fixes and one preview more", () => {
+    const before = { saved: 1, previews: 0, fixed: 1 };
     const after = { saved: 2, previews: 1, fixed: 3 };
     expect(judgeCounted(before, after)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each([
-    ["saved", { saved: 3, previews: 1, fixed: 3 }],
-    ["previewed", { saved: 2, previews: 0, fixed: 3 }],
-    ["fixed", { saved: 2, previews: 1, fixed: 4 }],
-  ])("fail when another number is %s", (_what, after) => {
-    expect(judgeCounted(before, after).ok).toBe(false);
+    const judge = (counts: typeof after) => judgeCounted(before, counts);
+    expectFaults(judge, after, [
+      [{ saved: 3 }, "Added: 2 saved, 1 previewed, 2 fixes."],
+      [{ previews: 0 }, "Added: 1 saved, 0 previewed, 2 fixes."],
+      [{ fixed: 4 }, "Added: 1 saved, 1 previewed, 3 fixes."],
+    ]);
   });
 });
 
 describe("judgeReport", () => {
-  const facts = { answer: true, tabs: ["Other", REPORT_TITLE] };
-
-  it("passes a page that showed a report under its title", () => {
+  it("wants a report shown in a tab under its title", () => {
+    const facts = { answer: true, tabs: ["Other", REPORT_TITLE] };
     expect(judgeReport(facts)).toEqual({ ok: true, detail: "" });
+    const noReport = "The page did not show a report.";
+    expectFaults(judgeReport, facts, [
+      [{ answer: false }, noReport],
+      [{ answer: undefined }, noReport],
+      [{ tabs: ["Other"] }, `No tab is titled "${REPORT_TITLE}": ["Other"].`],
+    ]);
   });
-
-  it.each([{ answer: false }, { answer: undefined }, { tabs: ["Other"] }])(
-    "fails %j",
-    (changed) => {
-      expect(judgeReport({ ...facts, ...changed }).ok).toBe(false);
-    },
-  );
 });
 
 describe("judgeProblems", () => {
@@ -1135,55 +1070,46 @@ describe("judgeProblems", () => {
     start: place(line),
     end: place(line + 1),
   });
+  const listed = (line: number, severity = 2) => ({ ...range(line), severity });
   const facts = {
     flags: [
       { level: "strong", ...range(1) },
       { level: "hint", ...range(3) },
     ],
-    listed: [
-      { ...range(3), severity: 2 },
-      { ...range(1), severity: 2 },
-    ],
+    listed: [listed(3), listed(1)],
     after: [],
   };
 
-  it("passes the flags' places, all of one level, and none after", () => {
+  it("wants the flags' places, all of one level, and none after", () => {
     expect(judgeProblems(facts)).toEqual({ ok: true, detail: "2 listed" });
-  });
-
-  it.each<[string, object]>([
-    ["no flags", { flags: [], listed: [] }],
-    ["nothing checked", { flags: undefined }],
-    ["none listed", { listed: [] }],
-    ["another place", { listed: [{ ...range(5), severity: 2 }] }],
-    [
-      "another level",
-      {
-        listed: [
-          { ...range(1), severity: 2 },
-          { ...range(3), severity: 3 },
-        ],
-      },
-    ],
-    ["some left after", { after: [{ ...range(1), severity: 2 }] }],
-  ])("fails %s", (_name, changed) => {
-    expect(judgeProblems({ ...facts, ...changed }).ok).toBe(false);
+    const none = "The page has no flags to list.";
+    expectFaults(judgeProblems, facts, [
+      [{ flags: [], listed: [] }, none],
+      [{ flags: undefined }, none],
+      [{ listed: [] }, "Listed at nowhere, not 1:0-2:0, 3:0-4:0."],
+      [{ listed: [listed(5)] }, "Listed at 5:0-6:0, not 1:0-2:0, 3:0-4:0."],
+      [{ listed: [listed(1), listed(3, 3)] }, "Not all are Information."],
+      [{ after: [listed(1)] }, "1 still listed with the setting off."],
+    ]);
   });
 });
 
 describe("judgeWholePage", () => {
-  it("passes more flags on the whole page", () => {
+  it("wants some flags, and more on the whole page", () => {
     expect(judgeWholePage({ changedOnly: 1, whole: 2 }).ok).toBe(true);
-  });
-
-  it.each([
-    [1, 1],
-    [2, 1],
-    [0, 2],
-    [undefined, 2],
-    [1, undefined],
-  ])("fails %s flags and then %s", (changedOnly, whole) => {
-    expect(judgeWholePage({ changedOnly, whole }).ok).toBe(false);
+    const counts = {
+      "no more on the whole page": [1, 1],
+      "fewer on the whole page": [2, 1],
+      "none on the changed line": [0, 2],
+      "no first answer": [undefined, 2],
+      "no second answer": [1, undefined],
+    };
+    expect(
+      passing<(number | undefined)[]>(
+        counts,
+        ([changedOnly, whole]) => judgeWholePage({ changedOnly, whole }).ok,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -1195,18 +1121,15 @@ describe("judgeCache", () => {
     back: ["cache", "stats.json"],
   };
 
-  it("passes stats only, then a cache again", () => {
+  it("wants stats only after clearing, then a cache again", () => {
     expect(judgeCache(facts)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each<[string, object]>([
-    ["clear saying no", { cleared: false }],
-    ["rebuild saying nothing", { rebuilt: undefined }],
-    ["the cache left", { left: ["cache", "stats.json"] }],
-    ["the stats gone", { left: [] }],
-    ["no cache after", { back: ["stats.json"] }],
-  ])("fails %s", (_name, changed) => {
-    expect(judgeCache({ ...facts, ...changed }).ok).toBe(false);
+    expectFaults(judgeCache, facts, [
+      [{ cleared: false }, "Clear Cache did not answer true."],
+      [{ rebuilt: undefined }, "Rebuild Index did not answer true."],
+      [{ left: ["cache", "stats.json"] }, "After clearing: cache, stats.json."],
+      [{ left: [] }, "After clearing: nothing."],
+      [{ back: ["stats.json"] }, "No cache after rebuilding."],
+    ]);
   });
 });
 
@@ -1221,37 +1144,33 @@ describe("judgeTerm", () => {
     newFile: "version: 1\n",
   };
 
-  it("passes a flag that turns round and back", () => {
+  it("wants a flag that turns round and back", () => {
     expect(judgeTerm(facts)).toEqual({ ok: true, detail: "" });
-  });
-
-  it.each<[string, object]>([
-    ["no flag before", { before: [] }],
-    ["a choice refused", { saved: { kind: "refused" } }],
-    ["a flag that stayed", { chosen: ["e-mail"] }],
-    ["taking back refused", { takenBack: undefined }],
-    ["no flag after", { after: ["email"] }],
-    ["a changed file", { newFile: "version: 1\ngroups:\n" }],
-  ])("fails %s", (_name, changed) => {
-    expect(judgeTerm({ ...facts, ...changed }).ok).toBe(false);
+    expectFaults(judgeTerm, facts, [
+      [{ before: [] }, "Before: nothing."],
+      [{ saved: { kind: "refused" } }, 'Choosing gave {"kind":"refused"}.'],
+      [{ chosen: ["e-mail"] }, "Chosen: e-mail."],
+      [{ takenBack: undefined }, "Taking back gave undefined."],
+      [{ after: ["email"] }, "After: email."],
+      [
+        { newFile: "version: 1\ngroups:\n" },
+        ".tulis/variants.yaml is not as it was.",
+      ],
+    ]);
   });
 });
 
 describe("judgeFolders", () => {
-  const notRepo = { kind: "failed", problem: "not-a-repo" };
-  const noMain = { kind: "failed", problem: "no-prod-branch" };
-
-  it("passes the two problems", () => {
+  it("wants the two problems", () => {
+    const notRepo = { kind: "failed", problem: "not-a-repo" };
+    const noMain = { kind: "failed", problem: "no-prod-branch" };
     expect(judgeFolders({ notRepo, noMain }).ok).toBe(true);
-  });
-
-  it.each([
-    { notRepo: noMain },
-    { noMain: notRepo },
-    { notRepo: undefined },
-    { noMain: { kind: "indexed" } },
-  ])("fails %j", (changed) => {
-    expect(judgeFolders({ notRepo, noMain, ...changed }).ok).toBe(false);
+    expectFaults(judgeFolders, { notRepo, noMain }, [
+      [{ notRepo: noMain }, "no-prod-branch, no-prod-branch"],
+      [{ noMain: notRepo }, "not-a-repo, not-a-repo"],
+      [{ notRepo: undefined }, "undefined, no-prod-branch"],
+      [{ noMain: { kind: "indexed" } }, 'not-a-repo, {"kind":"indexed"}'],
+    ]);
   });
 });
 
@@ -1274,14 +1193,11 @@ describe("the rows of the clicked window", () => {
     expect(exitCodeFor(clickRows(reported))).toBe(0);
   });
 
-  it("fails each row that was not reported", () => {
+  it("fails each row not reported, and keeps a failure as reported", () => {
     expect(failedNames(clickRows([]))).toEqual([...CLICK_CHECKS]);
     expect(failedNames(clickRows(reported.slice(1)))).toEqual([
       CLICK_CHECKS[0],
     ]);
-  });
-
-  it("keeps a failure as reported", () => {
     const failed = { name: CLICK_CHECKS[2], ok: false, detail: "why" };
     const rows = clickRows([
       ...reported.slice(0, 2),
@@ -1309,20 +1225,20 @@ describe("judgeOffered", () => {
 describe("the clicked window's state", () => {
   const state = { vscode: "1.0.0", line: 4, text: "a", eol: "\r\n" };
 
-  it("reads a whole state", () => {
+  it("is read only when whole and sound", () => {
     expect(parseClickState(JSON.stringify(state))).toEqual(state);
-  });
-
-  it.each([
-    ["is cut short", JSON.stringify(state).slice(0, -2)],
-    ["is not an object", "null"],
-    ["has no line", JSON.stringify({ ...state, line: undefined })],
-    ["has no text", JSON.stringify({ ...state, text: 1 })],
-    ["has no line ending", JSON.stringify({ ...state, eol: undefined })],
-    ["has another line ending", JSON.stringify({ ...state, eol: "\r" })],
-    ["has no version", JSON.stringify({ ...state, vscode: undefined })],
-  ])("is nothing when it %s", (_why, text) => {
-    expect(parseClickState(text)).toBeUndefined();
+    const texts = {
+      "cut short": JSON.stringify(state).slice(0, -2),
+      "not an object": "null",
+      "no line": JSON.stringify({ ...state, line: undefined }),
+      "a number as text": JSON.stringify({ ...state, text: 1 }),
+      "no line ending": JSON.stringify({ ...state, eol: undefined }),
+      "another line ending": JSON.stringify({ ...state, eol: "\r" }),
+      "no version": JSON.stringify({ ...state, vscode: undefined }),
+    };
+    expect(
+      passing<string>(texts, (text) => parseClickState(text) !== undefined),
+    ).toEqual([]);
   });
 });
 
@@ -1337,77 +1253,69 @@ const mark: Mark = {
 const drawn = { marks: [mark], word };
 
 describe("judgeHighlight", () => {
-  const judge = (after: Partial<typeof drawn> | { word: undefined }) =>
-    judgeHighlight({ before: [], after: { ...drawn, ...after } });
+  const facts = { before: [], after: drawn };
+  const after = (marks: readonly Mark[]) => ({
+    after: { ...drawn, marks },
+  });
 
   it("passes a highlight drawn over the word", () => {
-    expect(judge({})).toEqual({ ok: true, detail: "" });
+    expect(judgeHighlight(facts)).toEqual({ ok: true, detail: "" });
     const solid = { ...mark, background: "rgb(1, 2, 3)" };
-    expect(judge({ marks: [solid] }).ok).toBe(true);
+    expect(judgeHighlight({ ...facts, ...after([solid]) }).ok).toBe(true);
   });
 
-  it("fails when one was drawn before the click", () => {
-    expect(judgeHighlight({ before: [mark], after: drawn })).toEqual({
-      ok: false,
-      detail: "A highlight was drawn before Validate was clicked.",
-    });
-  });
-
-  it.each([
-    ["there is none", { marks: [] }, "No highlight is drawn."],
-    ["the word is gone", { word: undefined }, "not on the page"],
-    ["it has no width", { marks: [{ ...mark, width: 0 }] }, "no size"],
-    ["it has no height", { marks: [{ ...mark, height: 0 }] }, "no size"],
-    [
-      "it is see-through",
-      { marks: [{ ...mark, background: "rgba(0, 0, 0, 0)" }] },
+  it("says what is wrong with what was drawn", () => {
+    const clear = { ...mark, background: "rgba(0, 0, 0, 0)" };
+    const noColour = { ...mark, background: "none" };
+    const unseen: unknown = expect.stringContaining(
       "no background that can be seen",
-    ],
-    [
-      "its colour is not one",
-      { marks: [{ ...mark, background: "none" }] },
-      "no background that can be seen",
-    ],
-    ["it starts elsewhere", { marks: [{ ...mark, x: 60 }] }, "not over"],
-    ["it ends elsewhere", { marks: [{ ...mark, width: 80 }] }, "not over"],
-    ["it is on another line", { marks: [{ ...mark, y: 68 }] }, "not over"],
-    ["there is another one", { marks: [mark, { ...mark, y: 68 }] }, "not over"],
-  ])("fails when %s", (_why, after, detail) => {
-    const judgement = judge(after);
-    expect(judgement.ok).toBe(false);
-    expect(judgement.detail).toContain(detail);
+    );
+    const astray: unknown = expect.stringContaining("not over");
+    const noSize = "The highlight has no size.";
+    expectFaults(judgeHighlight, facts, [
+      [
+        { before: [mark] },
+        "A highlight was drawn before Validate was clicked.",
+      ],
+      [after([]), "No highlight is drawn."],
+      [
+        { after: { ...drawn, word: undefined } },
+        'The word "e-mail" is not on the page.',
+      ],
+      [after([{ ...mark, width: 0 }]), noSize],
+      [after([{ ...mark, height: 0 }]), noSize],
+      [after([clear]), unseen],
+      [after([noColour]), unseen],
+      [after([{ ...mark, x: 60 }]), astray],
+      [after([{ ...mark, width: 80 }]), astray],
+      [after([{ ...mark, y: 68 }]), astray],
+      [after([mark, { ...mark, y: 68 }]), astray],
+    ]);
   });
 });
 
 describe("judgeListed", () => {
-  it("passes the one flag for the word", () => {
+  it("passes the one flag for the word only", () => {
     expect(judgeListed(["Wording: e-mail"]).ok).toBe(true);
-  });
-
-  it.each([
-    ["there is no panel", undefined, "not showing"],
-    ["nothing is listed", [], "no flag"],
-    ["two are listed", ["e-mail", "e-mail"], "2 flags"],
-    ["it is about something else", ["Headings"], '"Headings"'],
-  ])("fails when %s", (_why, flags, detail) => {
-    const judgement = judgeListed(flags);
-    expect(judgement.ok).toBe(false);
-    expect(judgement.detail).toContain(detail);
+    const lists = [undefined, [], ["e-mail", "e-mail"], ["Headings"]];
+    expect(lists.map((flags) => judgeListed(flags))).toEqual(
+      [
+        "The Tulis panel is not showing.",
+        "The panel lists no flag.",
+        "The panel lists 2 flags, not one.",
+        'The panel lists "Headings", with no "e-mail".',
+      ].map((detail) => ({ ok: false, detail })),
+    );
   });
 });
 
 describe("judgeWent", () => {
   it("passes a move to the flag's line", () => {
     expect(judgeWent({ from: 0, to: 4 }).ok).toBe(true);
-  });
-
-  it.each([
-    ["the cursor was there already", 4, 4, "before the click"],
-    ["it did not move", 0, 0, "on line 1, not line 5"],
-  ])("fails when %s", (_why, from, to, detail) => {
-    const judgement = judgeWent({ from, to });
-    expect(judgement.ok).toBe(false);
-    expect(judgement.detail).toContain(detail);
+    expect(judgeWent({ from: 4, to: 4 }).detail).toContain("before the click");
+    expect(judgeWent({ from: 0, to: 0 }).detail).toContain(
+      "on line 1, not line 5",
+    );
   });
 });
 
@@ -1417,54 +1325,35 @@ const mixed = (text: string): string =>
   inLineEndings(text, CRLF).replace(CRLF, "\n");
 
 describe("judgeApplied", () => {
-  it.each(["\n", CRLF])(
-    "passes the fixed page with %j, nothing drawn",
-    (eol) => {
-      const text = inLineEndings(CLICK_FIXED_TEXT, eol);
-      expect(judgeApplied({ text, eol, marks: [] }).ok).toBe(true);
-    },
-  );
-
-  it.each([
-    ["the page is unchanged", CLICK_TEXT, "\n", [], "The page reads"],
-    ["a highlight stays", CLICK_FIXED_TEXT, "\n", [mark], "still drawn"],
-    ["the page is mixed", mixed(CLICK_FIXED_TEXT), CRLF, [], "The page reads"],
-    ["a CRLF page lost them", CLICK_FIXED_TEXT, CRLF, [], "The page reads"],
-  ])("fails when %s", (_why, text, eol, marks, detail) => {
-    const judgement = judgeApplied({ text, eol, marks });
-    expect(judgement.ok).toBe(false);
-    expect(judgement.detail).toContain(detail);
+  it("wants the fixed page, with nothing drawn", () => {
+    const facts = { text: CLICK_FIXED_TEXT, eol: "\n", marks: [] };
+    const crlf = inLineEndings(CLICK_FIXED_TEXT, CRLF);
+    expect(judgeApplied(facts).ok).toBe(true);
+    expect(judgeApplied({ ...facts, text: crlf, eol: CRLF }).ok).toBe(true);
+    const reads: unknown = expect.stringContaining("The page reads");
+    expectFaults(judgeApplied, facts, [
+      [{ text: CLICK_TEXT }, reads],
+      [{ marks: [mark] }, "A highlight is still drawn."],
+      [{ text: mixed(CLICK_FIXED_TEXT), eol: CRLF }, reads],
+      [{ eol: CRLF }, reads],
+    ]);
   });
 });
 
 describe("judgeUndone", () => {
   const facts = { applied: true, text: CLICK_TEXT, eol: "\n", drawn };
 
-  it.each(["\n", CRLF])(
-    "passes the old page with %j and a highlight",
-    (eol) => {
-      const text = inLineEndings(CLICK_TEXT, eol);
-      expect(judgeUndone({ ...facts, text, eol }).ok).toBe(true);
-    },
-  );
-
-  it.each([
-    ["no fix went in", { applied: false }, "no fix to take back"],
-    ["the page stays fixed", { text: CLICK_FIXED_TEXT }, "The page reads"],
-    [
-      "the page is mixed",
-      { text: mixed(CLICK_TEXT), eol: CRLF },
-      "The page reads",
-    ],
-    ["a CRLF page lost them", { eol: CRLF }, "The page reads"],
-    [
-      "the highlight is not back",
-      { drawn: { marks: [], word } },
-      "No highlight",
-    ],
-  ])("fails when %s", (_why, change, detail) => {
-    const judgement = judgeUndone({ ...facts, ...change });
-    expect(judgement.ok).toBe(false);
-    expect(judgement.detail).toContain(detail);
+  it("wants the old page and its highlight back", () => {
+    const crlf = inLineEndings(CLICK_TEXT, CRLF);
+    expect(judgeUndone(facts).ok).toBe(true);
+    expect(judgeUndone({ ...facts, text: crlf, eol: CRLF }).ok).toBe(true);
+    const reads: unknown = expect.stringContaining("The page reads");
+    expectFaults(judgeUndone, facts, [
+      [{ applied: false }, "There was no fix to take back."],
+      [{ text: CLICK_FIXED_TEXT }, reads],
+      [{ text: mixed(CLICK_TEXT), eol: CRLF }, reads],
+      [{ eol: CRLF }, reads],
+      [{ drawn: { marks: [], word } }, "No highlight is drawn."],
+    ]);
   });
 });

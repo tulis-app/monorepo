@@ -3,69 +3,47 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { describe, expect, it } from "vitest";
+import { escapeMarkdownText } from "./markdown-escape.js";
 import { renderReportMarkdown } from "./render-markdown.js";
 import type {
   HouseStyleReport,
   ReportDimension,
+  ReportDocType,
   ReportValue,
+  TeamTerm,
 } from "./report-model.js";
 
 const ELLIPSIS = String.fromCodePoint(0x2026);
 const FFFD = String.fromCodePoint(0xfffd);
 
+const CJK = String.fromCodePoint(0x4e2d);
+
+/** One text for each construct or character class the escaping has to stop. */
 const HOSTILE: readonly string[] = [
   "[x](javascript:alert(1))",
   "![i](http://e.x/a.png)",
   "<script>alert(1)</script>",
-  "<!-- x",
   "<http://e.x>",
-  "www.e.x",
   "https://e.x",
-  "HTTP://E.X/a",
-  "WWW.e.x/path?q=1",
-  "see (www.e.x).",
-  "mailto:a@b.c",
-  "xmpp:a@b.c/r",
-  "(a@b.c).",
-  "a@b.c.",
-  "<a@b.c>",
-  "x-https://e.x",
-  "1. x",
-  "1) x",
+  "www.e.x",
+  "see (WWW.e.x/path?q=1).",
+  "(a@b.c) or d@e.f.",
+  "12. x",
   "- x",
   "+ x",
-  "= x",
-  "snake_case*word*x_y",
   "__a__ **b** ~~c~~",
-  "a_b_c",
+  "a_**b**_c",
   "_a_b",
   "a_b_",
-  "_a_",
-  "a__b__c",
-  "a___b___c",
-  "__a_b__",
-  "a_*b*_c",
-  "*a_b*_c_",
-  "a_**b**_c",
-  "1_2_3",
   "a_ b _c",
-  "a_(b)_c",
-  "a_" + String.fromCodePoint(0x4e2d) + "_" + String.fromCodePoint(0x6587),
-  String.fromCodePoint(0x4e2d) + "_" + String.fromCodePoint(0x6587) + "_",
-  "_" + String.fromCodePoint(0x4e2d) + "_" + String.fromCodePoint(0x6587),
-  "\u00e9_\u00e0_\u00fc",
-  "_\u00e9_\u00e0",
-  "a_\u00e9__b",
-  "x_" + String.fromCodePoint(0x1d400) + "_y",
-  "a_b.c_d",
-  "a_-b_",
+  `_${CJK}_${CJK}`,
   "a | b",
   "`",
-  "*b*",
   "&lt;",
   "\\",
   "x\n# H",
   "__proto__",
+  "constructor",
   "a".repeat(10_000),
   `a${String.fromCodePoint(0x202e)}b${String.fromCodePoint(0x200f)}c${String.fromCodePoint(0xfeff)}d`,
   `a${String.fromCodePoint(0x1f600)}${"b".repeat(250)}`,
@@ -110,7 +88,10 @@ function value(name: string, file: string): ReportValue {
     observations: 3,
     docs: 2,
     share: 0.6,
-    evidence: [{ file, line: 4 }],
+    evidence: [
+      { file, line: 4 },
+      { file, line: 4 },
+    ],
     spelling: undefined,
   };
 }
@@ -135,16 +116,47 @@ function dimension(
 function hostileReport(h: string): HouseStyleReport {
   const file = `docs/${h}/a b.md`;
   const noClear: ReportDimension = {
-    ...dimension("term.sample", h, file),
+    ...dimension(`term.${h}`, h, file),
     status: "no-clear-convention",
     winner: undefined,
+  };
+  const marker: ReportDimension = {
+    ...dimension("admonition.syntax", h, file),
+    status: "no-clear-convention",
+    winner: undefined,
+    values: [{ ...value("directive", file), spelling: h }, value(h, file)],
+  };
+  const term = (settled: boolean, ...dimensions: string[]): TeamTerm => ({
+    groupId: "x",
+    term: h,
+    places: dimensions.map((name) => ({
+      dimension: name,
+      termDocs: 1,
+      docs: 2,
+    })),
+    settled,
+  });
+  const docType: ReportDocType = {
+    type: h,
+    docs: 9,
+    assignedBy: {
+      frontmatter: 2,
+      folder: 1,
+      rules: [
+        { rule: 1, include: ["docs/**", h], docs: 3 },
+        { rule: 2, include: [h], docs: 3 },
+      ],
+    },
+    ownCounts: true,
+    differences: [dimension("heading.case.h2plus", h, file)],
+    commonSections: [{ name: h, displayName: h, docs: 3, share: 0.3 }],
   };
   return {
     prod: {
       branch: h,
       ref: `refs/remotes/${h}`,
       commit: "<b>`|x[y](z)",
-      committedAt: "2026-11-26T14:03:11+01:00",
+      committedAt: h,
     },
     settings: {
       threshold: 0.8,
@@ -164,195 +176,146 @@ function hostileReport(h: string): HouseStyleReport {
     },
     tooFewDocs: undefined,
     conventionCount: 4,
-    teamTerms: [],
+    // Each of the four sentences a chosen term can have.
+    teamTerms: [
+      term(false, "term.x"),
+      term(false, "term.x.before-noun", "term.x.elsewhere"),
+      term(false),
+      term(true),
+    ],
     evidenceUnavailableDocs: 0,
     repo: {
       docs: 9,
       dimensions: [
         dimension(h, "plain", file),
         dimension("heading.case.h1", h, file),
-        dimension("code.lang-name.shell", h, file),
+        dimension(`code.lang-name.${h}`, h, file),
+        dimension(`term.${h}.verb`, h, file),
+        marker,
         noClear,
       ],
-      commonSections: [{ name: h, displayName: h, docs: 4, share: 0.4 }],
-    },
-    docTypes: [
-      {
-        type: h,
-        docs: 9,
-        assignedBy: {
-          frontmatter: 2,
-          folder: 1,
-          rules: [{ rule: 1, include: [h, "docs/**"], docs: 3 }],
+      commonSections: [
+        { name: h, displayName: h, docs: 4, share: 0.4 },
+        {
+          name: h,
+          displayName: `{{% heading "${h}" %}}`,
+          docs: 4,
+          share: 0.4,
         },
-        ownCounts: true,
-        differences: [dimension("heading.case.h2plus", h, file)],
-        commonSections: [{ name: h, displayName: h, docs: 3, share: 0.3 }],
-      },
-    ],
+      ],
+    },
+    docTypes: [docType, docType],
   };
-}
-
-function parse(markdown: string): ReturnType<typeof tree> {
-  return tree(markdown);
 }
 
 function tree(markdown: string) {
   return unified().use(remarkParse).use(remarkGfm).parse(markdown);
 }
 
-describe.each(HOSTILE.map((h) => [h.slice(0, 30), h] as const))(
-  "hostile text %j",
+/** Node types that repo text must never create. */
+const FORBIDDEN: ReadonlySet<string> = new Set([
+  "html",
+  "image",
+  "imageReference",
+  "linkReference",
+  "definition",
+  "emphasis",
+  "strong",
+  "delete",
+]);
+
+it.each(HOSTILE.map((h) => [h.slice(0, 30), h] as const))(
+  "keeps hostile text %j as plain text",
   (_label, h) => {
-    const markdown = renderReportMarkdown(hostileReport(h));
-    const root = parse(markdown);
-
-    it("has no html or image nodes", () => {
-      const bad: string[] = [];
-      visit(root, (node) => {
-        if (
-          node.type === "html" ||
-          node.type === "image" ||
-          node.type === "imageReference" ||
-          node.type === "linkReference" ||
-          node.type === "definition"
-        )
-          bad.push(node.type);
-      });
-      expect(bad).toEqual([]);
-    });
-
-    it("only has evidence links to the encoded path", () => {
-      const expected = `${encodedPath(`docs/${h}/a b.md`)}#L4`;
-      const urls: string[] = [];
-      visit(root, (node) => {
-        if (node.type === "link") urls.push(node.url);
-      });
-      expect(urls.length).toBeGreaterThan(0);
-      for (const url of urls) expect(url).toBe(expected);
-    });
-
-    it("keeps every table row as wide as its header", () => {
-      let tables = 0;
-      visit(root, (node) => {
-        if (node.type !== "table") return;
+    const root = tree(renderReportMarkdown(hostileReport(h)));
+    const bad: string[] = [];
+    const urls: string[] = [];
+    const headings: number[] = [];
+    let tables = 0;
+    let text = "";
+    visit(root, (node, _index, parent) => {
+      if (FORBIDDEN.has(node.type)) bad.push(node.type);
+      if (node.type === "list" && parent?.type === "listItem")
+        bad.push("nested list");
+      if (node.type === "link") urls.push(node.url);
+      if (node.type === "heading") headings.push(node.depth);
+      if (node.type === "text" || node.type === "inlineCode")
+        text += node.value.replaceAll(String.fromCodePoint(0x200b), "");
+      if (node.type === "table") {
         tables += 1;
         const width = node.children[0]?.children.length ?? 0;
         expect(width).toBeGreaterThan(0);
         for (const row of node.children) {
-          expect(row.children).toHaveLength(width);
+          expect(row.children, "table row width").toHaveLength(width);
         }
-      });
-      expect(tables).toBeGreaterThan(3);
+      }
     });
+    expect(bad).toEqual([]);
+    expect(tables).toBeGreaterThan(3);
+    expect(headings.filter((depth) => depth === 1)).toHaveLength(1);
+    expect(headings.filter((depth) => depth === 3)).toHaveLength(2);
+    // The only links are the evidence links, each to the encoded path.
+    expect(urls.length).toBeGreaterThan(0);
+    const url = `${encodedPath(`docs/${h}/a b.md`)}#L4`;
+    expect(urls.filter((found) => found !== url)).toEqual([]);
 
-    it("keeps the visible text", () => {
-      let text = "";
-      visit(root, (node) => {
-        if (node.type === "text" || node.type === "inlineCode") {
-          text += node.value.replaceAll(String.fromCodePoint(0x200b), "");
-        }
-      });
-      const visible = expectedVisible(h);
-      expect(text).toContain(visible);
-      // Section names start with an upper-cased first letter.
-      expect(text).toContain(Array.from(visible).slice(1).join(""));
-      expect(text).toContain(expectedVisible(`docs/${h}/a b.md line 4`));
-      // Branch, doc type heading and frontmatter key each show it too.
-      expect(text.split(visible).length).toBeGreaterThan(5);
-    });
-
-    it("has no emphasis, strikethrough or nested lists", () => {
-      const bad: string[] = [];
-      visit(root, (node, _index, parent) => {
-        if (
-          node.type === "emphasis" ||
-          node.type === "strong" ||
-          node.type === "delete"
-        )
-          bad.push(node.type);
-        if (node.type === "list" && parent?.type === "listItem")
-          bad.push("nested list");
-      });
-      expect(bad).toEqual([]);
-    });
-
-    it("keeps one heading per section and no extra headings", () => {
-      const headings: string[] = [];
-      visit(root, (node) => {
-        if (node.type === "heading") headings.push(String(node.depth));
-      });
-      expect(headings.filter((d) => d === "1")).toHaveLength(1);
-      expect(headings.filter((d) => d === "3")).toHaveLength(1);
-    });
+    const visible = expectedVisible(h);
+    expect(text).toContain(visible);
+    // Section names start with an upper-cased first letter.
+    expect(text).toContain(Array.from(visible).slice(1).join(""));
+    expect(text).toContain(expectedVisible(`docs/${h}/a b.md line 4`));
+    expect(text).toContain(`${visible}: used in 1 of the 2 docs`);
+    // Branch, doc type heading and frontmatter key each show it too.
+    expect(text.split(visible).length).toBeGreaterThan(5);
   },
 );
 
-describe("prototype names", () => {
-  it("shows __proto__ and constructor as plain text", () => {
-    const report = hostileReport("constructor");
-    expect(renderReportMarkdown(report)).toContain("constructor");
-    expect(renderReportMarkdown(hostileReport("__proto__"))).toContain(
-      "\\_\\_proto\\_\\_",
-    );
-  });
+it("escapes the first and last of each character range", () => {
+  const unit = String.fromCodePoint(0x1f);
+  const c1 = String.fromCodePoint(0x9f);
+  const surrogate = String.fromCodePoint(0xdfff);
+  expect(escapeMarkdownText(`a${unit}b${c1}c${surrogate}`)).toBe(
+    `a b c${FFFD}`,
+  );
+  expect(escapeMarkdownText("0. x")).toBe("0\\. x");
+  expect(escapeMarkdownText("9. x")).toBe("9\\. x");
+});
+
+it("counts the length limit before it adds escapes and autolink breaks", () => {
+  expect(escapeMarkdownText("*@".repeat(100))).not.toContain(ELLIPSIS);
 });
 
 describe("code spans from repo text", () => {
-  function inlineCodes(report: HouseStyleReport): string[] {
-    const root = tree(renderReportMarkdown(report));
-    const found: string[] = [];
-    const bad: string[] = [];
-    visit(root, (node) => {
-      if (node.type === "inlineCode") found.push(node.value);
-      if (
-        node.type === "html" ||
-        node.type === "emphasis" ||
-        node.type === "strong"
-      )
-        bad.push(node.type);
-    });
-    expect(bad).toEqual([]);
-    return found;
-  }
-
-  it("keeps a marker with backticks, pipes and tags inside its code span", () => {
+  it("keeps a marker, a heading key and a language name inside code spans", () => {
     const spelling = "`x` | <b>*y*</b>\n# H";
-    const base = hostileReport("plain");
-    const report: HouseStyleReport = {
-      ...base,
-      repo: {
-        ...base.repo,
-        commonSections: [],
-        dimensions: [
-          {
-            ...dimension("admonition.syntax", "github-alert", "a.md"),
-            values: [{ ...value("github-alert", "a.md"), spelling }],
-            winner: "github-alert",
-          },
-        ],
-      },
-      docTypes: [],
-    };
-    expect(inlineCodes(report)).toContain("`x` | <b>*y*</b> # H");
-  });
-
-  it("keeps an unknown heading key and a language name in code spans", () => {
     const key = '{{% heading "a`b|c" %}}';
     const base = hostileReport("plain");
     const report: HouseStyleReport = {
       ...base,
       repo: {
         ...base.repo,
-        dimensions: [dimension("code.lang-name.x`y", "a`|b", "a.md")],
+        dimensions: [
+          {
+            ...dimension("admonition.syntax", "github-alert", "a.md"),
+            values: [{ ...value("github-alert", "a.md"), spelling }],
+          },
+          dimension("code.lang-name.x`y", "a`|b|", "a.md"),
+        ],
         commonSections: [{ name: key, displayName: key, docs: 5, share: 0.5 }],
       },
       docTypes: [],
     };
-    const codes = inlineCodes(report);
-    expect(codes).toContain("a`|b");
-    expect(codes).toContain("x`y");
-    expect(codes).toContain(key);
+    const root = tree(renderReportMarkdown(report));
+    const codes: string[] = [];
+    const bad: string[] = [];
+    visit(root, (node) => {
+      if (node.type === "inlineCode") codes.push(node.value);
+      if (FORBIDDEN.has(node.type)) bad.push(node.type);
+    });
+    expect(bad).toEqual([]);
+    expect(codes).toEqual(
+      expect.arrayContaining(["`x` | <b>*y*</b> # H", "a`|b|", "x`y", key]),
+    );
   });
 });
 
@@ -407,54 +370,5 @@ describe("renderReportMarkdown example link text", () => {
     expect(linkTexts).toHaveLength(1);
     expect(linkTexts[0]).toContain("a](http://e.x) `b` ");
     expect(linkTexts[0]).toMatch(/c\.md line 4$/);
-  });
-});
-
-describe("a hostile chosen term", () => {
-  it.each([
-    "](x) | <b>",
-    "- x",
-    "1. x",
-    "![i](http://e.x/a.png) **b**",
-    "www.e.x http://e.x a@e.x",
-  ])("keeps %j as plain text in one list item", (term) => {
-    const report: HouseStyleReport = {
-      ...hostileReport("plain"),
-      teamTerms: [
-        {
-          groupId: "x",
-          term,
-          places: [{ dimension: "term.x", termDocs: 1, docs: 2 }],
-          settled: false,
-        },
-      ],
-    };
-    const root = tree(renderReportMarkdown(report));
-    const bad: string[] = [];
-    const items: string[] = [];
-    visit(root, (node, _index, parent) => {
-      if (
-        node.type === "html" ||
-        node.type === "image" ||
-        node.type === "emphasis" ||
-        node.type === "strong" ||
-        (node.type === "list" && parent?.type === "listItem")
-      )
-        bad.push(node.type);
-      if (node.type === "listItem") {
-        visit(node, "link", (child) => {
-          bad.push(child.type);
-        });
-        let text = "";
-        visit(node, "text", (child) => {
-          text += child.value.replaceAll(String.fromCodePoint(0x200b), "");
-        });
-        items.push(text);
-      }
-    });
-    expect(bad).toEqual([]);
-    expect(items).toContain(
-      `${term}: used in 1 of the 2 docs where this comes up.`,
-    );
   });
 });

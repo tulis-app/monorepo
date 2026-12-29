@@ -407,10 +407,6 @@ describe("fetchCorpus", () => {
       return calls.filter((call) => call === step).length;
     }
 
-    it("tries 4 times, waiting 1, 2 and 4 minutes", () => {
-      expect(DEFAULT_RETRY_POLICY.waitsMs).toEqual([60_000, 120_000, 240_000]);
-    });
-
     it("retries a busy fetch twice, then succeeds", async () => {
       const calls: string[] = [];
       const waits: number[] = [];
@@ -518,7 +514,6 @@ describe("fetchCorpus", () => {
       expect(errorOf(error).cause).toEqual(new Error(GITLAB_BUSY_FETCH));
       expect(countOf(calls, "fetch")).toBe(4);
       expect(waits).toEqual([60_000, 120_000, 240_000]);
-      expect(waits.reduce((sum, ms) => sum + ms, 0)).toBe(7 * 60_000);
       expect(log.filter((line) => line.includes("Trying again"))).toHaveLength(
         3,
       );

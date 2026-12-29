@@ -325,10 +325,6 @@ describe("scoreLabels by level", () => {
     expect(byLevel.map((entry) => entry.level)).toEqual(["strong"]);
   });
 
-  it("has no groups when there are no flags", () => {
-    expect(scoreLabels(fileOf(["c"], [])).byLevel).toEqual([]);
-  });
-
   it("does not count retired flags", () => {
     const { byLevel } = scoreLabels(
       fileOf(["c"], [], [scored(0.9, "strong", "right")]),

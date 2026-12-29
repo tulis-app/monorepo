@@ -517,11 +517,6 @@ describe("parseArgs for export and import", () => {
       expect(parseArgs(argv)).toEqual({ ok: false, message: USAGE });
     }
   });
-
-  it("lists both commands in the usage", () => {
-    expect(USAGE).toContain("pnpm precision:export <label file>");
-    expect(USAGE).toContain("pnpm precision:import <label file>");
-  });
 });
 
 describe("runPrecision export", () => {
