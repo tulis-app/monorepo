@@ -1,6 +1,11 @@
 /** Everything the website generates from docs/, worked out in memory. */
 import { DocsError, HOME_PAGE, routeOf, type Repo } from "./links.ts";
-import { makeLlms, makeLlmsFull, type CopiedPage } from "./make-llms.ts";
+import {
+  LICENCES,
+  makeLlms,
+  makeLlmsFull,
+  type CopiedPage,
+} from "./make-llms.ts";
 import { makeSidebar, pagesInOrder, readSections } from "./make-sidebar.ts";
 import {
   makeCopyBody,
@@ -51,7 +56,10 @@ export function makeSiteFiles(repo: Repo): SiteFiles {
       `${PAGES_FOLDER}/${name}.md`,
       makeStarlightPage(path, page, repo),
     );
-    files.set(`${PUBLIC_FOLDER}/${name}.md`, `# ${page.title}\n\n${body}`);
+    files.set(
+      `${PUBLIC_FOLDER}/${name}.md`,
+      `# ${page.title}\n\n${body}\n${LICENCES}`,
+    );
     copied.set(path, {
       path,
       title: page.title,
