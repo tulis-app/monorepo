@@ -6,8 +6,17 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTestRepo, repoTemplate, type TestRepo } from "@tulis/testkit";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createFolderIndexer, type FolderIndexer } from "./folder-indexer.js";
 import { parseReply } from "./messages.js";
 
@@ -60,12 +69,16 @@ vi.mock("@tulis/pena", async (importOriginal) => {
 
 const repos: TestRepo[] = [];
 
-afterEach(() => {
+// Before each test, because learning the shared repo is recorded here too.
+beforeEach(() => {
   builds.events.length = 0;
   builds.folders.length = 0;
   builds.groups.length = 0;
   builds.error = undefined;
   builds.uncountable = false;
+});
+
+afterEach(() => {
   for (const repo of repos.splice(0)) repo.cleanup();
 });
 
@@ -85,6 +98,28 @@ async function repoWithDocs(branch = "main"): Promise<TestRepo> {
 function indexer(gitPath?: string): FolderIndexer {
   return createFolderIndexer({ gitPath });
 }
+
+// Learned once, for the tests about the order and the end of the work.
+const learnedDocs = repoTemplate(async () => {
+  const repo = await createTestRepo({ branch: "main" });
+  await repo.commit({ message: "docs", files: DOCS });
+  await indexer().index(repo.dir);
+  return repo;
+});
+
+/** This test's copy of the learned repo, its cache included. */
+async function learnedRepo(): Promise<TestRepo> {
+  const repo = await learnedDocs.copy();
+  repos.push(repo);
+  return repo;
+}
+
+// Learned before the first test, so that no test records it.
+beforeAll(async () => {
+  (await learnedDocs.copy()).cleanup();
+}, 60_000);
+
+afterAll(() => learnedDocs.cleanup());
 
 const indexed = (docs: number): object => ({
   kind: "indexed",
@@ -132,7 +167,8 @@ describe("createFolderIndexer", () => {
     expect(parseReply({ kind: "index-reply", id: 1, outcome })).toBeDefined();
   });
 
-  it("indexes the whole repo from a subfolder", async () => {
+  it("learns the whole repo from a subfolder", async () => {
+    // Not a learned copy: a full cache would hide docs that were left out.
     const repo = await repoWithDocs();
     expect(await indexer().index(join(repo.dir, "guides"))).toEqual(indexed(3));
     expect(builds.folders).toEqual([resolve(repo.dir)]);
@@ -177,14 +213,14 @@ describe("createFolderIndexer", () => {
   });
 
   it("indexes a good folder after a failing one", async () => {
-    const repo = await repoWithDocs();
+    const repo = await learnedRepo();
     const one = indexer();
     expect(await one.index(plainFolder(repo))).toEqual(failed("not-a-repo"));
     expect(await one.index(repo.dir)).toEqual(indexed(3));
   });
 
   it("builds one folder at a time, in the order asked", async () => {
-    const first = await repoWithDocs();
+    const first = await learnedRepo();
     const second = await createTestRepo();
     repos.push(second);
     await second.commit({ message: "one", files: { "a.md": "# One\n" } });
@@ -198,7 +234,7 @@ describe("createFolderIndexer", () => {
   });
 
   it("settles when the work asked for a folder is done", async () => {
-    const repo = await repoWithDocs();
+    const repo = await learnedRepo();
     const one = indexer();
     const order: string[] = [];
     const asked = [1, 2].map(async (number) => {
@@ -211,7 +247,7 @@ describe("createFolderIndexer", () => {
   });
 
   it("settles at once for a folder with no work, while another waits", async () => {
-    const repo = await repoWithDocs();
+    const repo = await learnedRepo();
     const one = indexer();
     const order: string[] = [];
     const indexing = one.index(repo.dir).then(() => order.push("indexed"));
@@ -231,7 +267,7 @@ describe("createFolderIndexer", () => {
   });
 
   it("answers for two folders of one repo", async () => {
-    const repo = await repoWithDocs();
+    const repo = await learnedRepo();
     const one = indexer();
     const outcomes = await Promise.all([
       one.index(join(repo.dir, "docs")),
@@ -257,7 +293,7 @@ describe("createFolderIndexer", () => {
   });
 
   it("answers for an error with no usable class, and then goes on", async () => {
-    const repo = await repoWithDocs();
+    const repo = await learnedRepo();
     const one = indexer();
     for (const odd of [undefined, { name: 1 }, { name: "secret text" }]) {
       builds.error = Object.assign(new Error("secret"), { constructor: odd });

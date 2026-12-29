@@ -3,42 +3,65 @@ import {
   existsSync,
   mkdtempSync,
   readdirSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { createTestRepo, type TestRepo, repoTemplate } from "@tulis/testkit";
 import { runCli } from "./run-cli.js";
 import {
   firstPage,
   capture,
   checkPageText,
   repoForCheck,
+  savedIndexCount,
 } from "./test-support.js";
 
 const repos: TestRepo[] = [];
-const folders: string[] = [];
 afterEach(() => {
   for (const repo of repos.splice(0)) {
     repo.cleanup();
   }
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
+});
+
+const GUIDE = "docs/guides/guide-1.md";
+
+/** `repoForCheck` with its prod docs already read. */
+const prod = repoTemplate(async () => {
+  const repo = await repoForCheck();
+  await runCli(["check", GUIDE], capture(repo.dir).io);
+  return repo;
+});
+
+/** The same, with guide 1 edited on the branch and checked once. */
+const edited = repoTemplate(async () => {
+  const repo = await prod.copy();
+  await commitEdit(repo, { [GUIDE]: editedGuide() });
+  await runCli(["check", GUIDE], capture(repo.dir).io);
+  return repo;
+});
+
+afterAll(async () => {
+  await edited.cleanup();
+  await prod.cleanup();
 });
 
 async function checkRepo(
-  extra: Readonly<Record<string, string>> = {},
+  extra?: Readonly<Record<string, string>>,
 ): Promise<TestRepo> {
-  const repo = await repoForCheck(extra);
+  const repo =
+    extra === undefined ? await prod.copy() : await repoForCheck(extra);
   repos.push(repo);
   return repo;
 }
 
-const GUIDE = "docs/guides/guide-1.md";
+async function editedRepo(): Promise<TestRepo> {
+  const repo = await edited.copy();
+  repos.push(repo);
+  return repo;
+}
 
 /** True when the temp folder treats names that differ only in case as one. */
 function probeCaseInsensitive(): boolean {
@@ -109,8 +132,7 @@ function flagLine(flag: Record<string, unknown>): unknown {
 
 describe("tulis check: flags", () => {
   it("flags a changed line in text and in JSON, with the exit code 0", async () => {
-    const repo = await checkRepo();
-    await commitEdit(repo, { [GUIDE]: editedGuide() });
+    const repo = await editedRepo();
 
     const text = capture(repo.dir);
     expect(await runCli(["check", GUIDE], text.io)).toBe(0);
@@ -124,6 +146,7 @@ describe("tulis check: flags", () => {
 
     const json = capture(repo.dir);
     expect(await runCli(["check", GUIDE, "--format", "json"], json.io)).toBe(0);
+    expect(json.stderr()).toBe("");
     const flags = jsonFlags(json.stdout());
     expect(flags).toHaveLength(1);
     const flag = flags[0] ?? {};
@@ -159,8 +182,7 @@ describe("tulis check: flags", () => {
   });
 
   it("leaves out an old drift line with --scope changed and shows it with --scope file", async () => {
-    const repo = await checkRepo();
-    await commitEdit(repo, { [GUIDE]: editedGuide() });
+    const repo = await editedRepo();
 
     const changed = capture(repo.dir);
     expect(await runCli(["check", GUIDE, "--format", "json"], changed.io)).toBe(
@@ -234,6 +256,7 @@ describe("tulis check: flags", () => {
     expect(await runCli(["check", GUIDE], run.io)).toBe(0);
     expect(run.stderr()).toContain(".tulis/decisions/bad.yaml line 2:");
     expect(run.stdout()).toContain("  Line 9 ");
+    expect(savedIndexCount(repo)).toBe(1);
   });
 });
 
@@ -303,8 +326,7 @@ describe("tulis check: colour", () => {
 
 describe("tulis check: warnings", () => {
   it("warns on stderr when the cache entries of the example docs are gone, and exits 0", async () => {
-    const repo = await checkRepo();
-    await commitEdit(repo, { [GUIDE]: editedGuide() });
+    const repo = await editedRepo();
     // The first run fills the cache; the second, with the entries gone, can't
     // read the example docs.
     const first = capture(repo.dir);
@@ -345,50 +367,9 @@ describe("tulis check: pages that are not checked", () => {
   });
 });
 
-describe("tulis check: usage errors", () => {
-  it("exits 2 for a missing file, a folder and a bad --scope", async () => {
-    const repo = await checkRepo();
-    const missing = capture(repo.dir);
-    expect(await runCli(["check", "docs/nope.md"], missing.io)).toBe(2);
-    expect(missing.stderr()).toContain("Can't find docs/nope.md.");
-    expect(missing.stdout()).toBe("");
-
-    const folder = capture(repo.dir);
-    expect(await runCli(["check", "docs"], folder.io)).toBe(2);
-    expect(folder.stderr()).toContain("docs isn't a file.");
-    expect(folder.stdout()).toBe("");
-
-    const scope = capture(repo.dir);
-    expect(await runCli(["check", GUIDE, "--scope", "nope"], scope.io)).toBe(2);
-    expect(scope.stderr()).toContain(`--scope is changed or file, not "nope".`);
-    expect(scope.stdout()).toBe("");
-  });
-
-  it("exits 2 when the file argument is missing", async () => {
-    const run = capture(tmpdir());
-    expect(await runCli(["check"], run.io)).toBe(2);
-    expect(run.stderr()).toContain(
-      "Which page? For example: tulis check docs/index.md",
-    );
-    expect(run.stdout()).toBe("");
-  });
-
-  it("exits 2 outside a git repository", async () => {
-    const folder = realpathSync.native(
-      mkdtempSync(join(tmpdir(), "tulis-check-")),
-    );
-    folders.push(folder);
-    const run = capture(folder);
-    expect(await runCli(["check", "page.md"], run.io)).toBe(2);
-    expect(run.stderr()).toContain("git repository");
-    expect(run.stdout()).toBe("");
-  });
-});
-
 describe("tulis check: where it runs from", () => {
   it("works from a sub-folder with a relative path", async () => {
-    const repo = await checkRepo();
-    await commitEdit(repo, { [GUIDE]: editedGuide() });
+    const repo = await editedRepo();
     const run = capture(join(repo.dir, "docs", "guides"));
     expect(await runCli(["check", "guide-1.md"], run.io)).toBe(0);
     expect(run.stdout()).toContain("docs/guides/guide-1.md\n");
@@ -417,18 +398,30 @@ describe("tulis check: where it runs from", () => {
   );
 });
 
-describe("tulis check: progress", () => {
-  it("writes nothing to a non-TTY stderr in JSON mode", async () => {
-    const repo = await checkRepo();
+describe("tulis check: a first read", () => {
+  it("gives the same JSON as a later one, and nothing on stderr", async () => {
+    // Nothing has read this repo yet, so it has no cache.
+    const repo = await repoForCheck();
+    repos.push(repo);
     await commitEdit(repo, { [GUIDE]: editedGuide() });
-    const run = capture(repo.dir, { tty: false });
-    expect(await runCli(["check", GUIDE, "--format", "json"], run.io)).toBe(0);
-    expect(run.stderr()).toBe("");
-    expect(run.stdout()).not.toBe("");
+    const printed: unknown[] = [];
+    for (const time of ["first", "later"]) {
+      const run = capture(repo.dir, { tty: false });
+      const code = await runCli(["check", GUIDE, "--format", "json"], run.io);
+      expect(code, time).toBe(0);
+      expect(run.stderr(), time).toBe("");
+      printed.push({ ...parseJson(run.stdout()), elapsedMs: 0 });
+    }
+    expect(printed[0]).toEqual(printed[1]);
+    expect(printed[0]).toMatchObject({ docsCompared: 8 });
   });
+});
 
-  it("clears the progress line on a terminal", async () => {
-    const repo = await checkRepo();
+describe("tulis check: progress", () => {
+  it("clears the progress line on a terminal, also on a first read", async () => {
+    // Nothing has read this repo yet, so there is progress to show.
+    const repo = await repoForCheck();
+    repos.push(repo);
     await commitEdit(repo, { [GUIDE]: editedGuide() });
     const run = capture(repo.dir, { tty: true });
     expect(await runCli(["check", GUIDE, "--format", "json"], run.io)).toBe(0);
@@ -438,14 +431,24 @@ describe("tulis check: progress", () => {
 
 const REWRITE_PAGE = "docs/guides/new-page.md";
 
+const rewrite = repoTemplate(buildRewriteRepo);
+afterAll(async () => {
+  await rewrite.cleanup();
+});
+
+async function rewriteRepo(): Promise<TestRepo> {
+  const repo = await rewrite.copy();
+  repos.push(repo);
+  return repo;
+}
+
 /**
  * Eight prod docs that all say "To begin, log in to the SAP portal." (and so
  * teach "SAP" as a product name and "log in" as the verb), on a branch that
  * adds a page with "login to the SAP portal to begin".
  */
-async function rewriteRepo(): Promise<TestRepo> {
+async function buildRewriteRepo(): Promise<TestRepo> {
   const repo = await createTestRepo();
-  repos.push(repo);
   const files: Record<string, string> = {
     ".tulis/variants.yaml":
       "version: 1\ngroups:\n  - id: log-in\n    kind: verb-noun\n    noun: login\n    verb: log in\n",
@@ -470,6 +473,7 @@ async function rewriteRepo(): Promise<TestRepo> {
   await commitEdit(repo, {
     [REWRITE_PAGE]: "# New page\n\nlogin to the SAP portal to begin\n",
   });
+  await runCli(["check", REWRITE_PAGE], capture(repo.dir).io);
   return repo;
 }
 

@@ -20,3 +20,5 @@ export type {
   LinearTimeCheck,
 } from "./timing.js";
 export { isGitAtLeast } from "./git-version.js";
+export { repoTemplate } from "./repo-template.js";
+export type { RepoTemplate } from "./repo-template.js";

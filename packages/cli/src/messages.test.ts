@@ -1131,6 +1131,12 @@ describe("history messages", () => {
     ).toBe("1 new commit");
   });
 
+  it("says 0 commits, not up to date, when a first read finds none", () => {
+    expect(
+      historyReadValue({ ...READ, commitsListed: 0, groupSwaps: 0 }).text,
+    ).toBe("0 commits");
+  });
+
   it("gives only the commits when no swap is in the team's groups", () => {
     const none = { ...READ, groupSwaps: 0 };
     expect(historyReadValue(none).text).toBe("1,200 commits");

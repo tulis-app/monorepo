@@ -1,5 +1,6 @@
+import { repoTemplate } from "@tulis/testkit";
 import { stripVTControlCharacters } from "node:util";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { TestRepo } from "@tulis/testkit";
 import { runCli } from "./run-cli.js";
 import {
@@ -7,6 +8,7 @@ import {
   firstPage,
   FIX_PAGE,
   repoForFix,
+  savedIndexCount,
   repoWithDocs,
 } from "./test-support.js";
 
@@ -22,6 +24,22 @@ async function makeRepo(
   extra?: Readonly<Record<string, string>>,
 ): Promise<TestRepo> {
   const repo = await repoWithDocs(count, extra);
+  repos.push(repo);
+  return repo;
+}
+
+/** The usual seven docs, already read. */
+const docs = repoTemplate(async () => {
+  const repo = await repoWithDocs();
+  await runCli(["report"], capture(repo.dir).io);
+  return repo;
+});
+afterAll(async () => {
+  await docs.cleanup();
+});
+
+async function readRepo(): Promise<TestRepo> {
+  const repo = await docs.copy();
   repos.push(repo);
   return repo;
 }
@@ -46,6 +64,7 @@ describe("tulis index", () => {
     ]);
     // A new cache is not worth a line, and there is no terminal for progress.
     expect(run.stderr()).toBe("");
+    expect(savedIndexCount(repo)).toBe(1);
   });
 
   it("shows progress only on a TTY, and clears it before the summary", async () => {
@@ -63,7 +82,7 @@ describe("tulis index", () => {
   });
 
   it("works from a folder inside the repo", async () => {
-    const repo = await makeRepo();
+    const repo = await readRepo();
     const run = capture(`${repo.dir}/docs`);
     expect(await runCli(["index"], run.io)).toBe(0);
     expect(run.stdout().split(/(?<=\n)/)[0]).toMatch(SUMMARY_LINE);
@@ -72,7 +91,7 @@ describe("tulis index", () => {
 
 describe("tulis report", () => {
   it("prints the short text by default, with --format text the same", async () => {
-    const repo = await makeRepo();
+    const repo = await readRepo();
     const run = capture(repo.dir);
     expect(await runCli(["report"], run.io)).toBe(0);
     const out = run.stdout();
@@ -87,7 +106,7 @@ describe("tulis report", () => {
   });
 
   it("prints Markdown with --format markdown and one summary line on stderr", async () => {
-    const repo = await makeRepo();
+    const repo = await readRepo();
     const run = capture(repo.dir);
     expect(await runCli(["report", "--format", "markdown"], run.io)).toBe(0);
     const out = run.stdout();
@@ -112,7 +131,7 @@ describe("tulis report", () => {
   });
 
   it("prints JSON with --format json and keeps stderr out of stdout", async () => {
-    const repo = await makeRepo();
+    const repo = await readRepo();
     const run = capture(repo.dir);
     expect(await runCli(["report", "--format", "json"], run.io)).toBe(0);
     const parsed: unknown = JSON.parse(run.stdout());
@@ -125,7 +144,7 @@ describe("tulis report", () => {
   });
 
   it("colours the text on a terminal, unless NO_COLOR is set", async () => {
-    const repo = await makeRepo();
+    const repo = await readRepo();
     const esc = String.fromCodePoint(0x1b);
     const report = async (
       isTTY: boolean,
@@ -176,11 +195,16 @@ describe("tulis report", () => {
 
   it("says nothing about what was read again or reused", async () => {
     const repo = await makeRepo();
+    const printed: string[] = [];
     for (let i = 0; i < 2; i++) {
       const run = capture(repo.dir);
       expect(await runCli(["report"], run.io)).toBe(0);
       expect(run.stderr()).toBe("");
+      printed.push(run.stdout());
+      // The first run, with no cache, already saves what it read.
+      expect(savedIndexCount(repo)).toBe(1);
     }
+    expect(printed[0]).toBe(printed[1]);
   });
 });
 

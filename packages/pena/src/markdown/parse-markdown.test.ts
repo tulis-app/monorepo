@@ -174,6 +174,20 @@ describe("parseMarkdown: directives", () => {
     expect(paragraph.position?.end.offset).toBe(6);
   });
 
+  it.each([":x starts a line", "Open at 10:30", "::leaf"])(
+    "gives the restored text in %s its full range",
+    (source) => {
+      const paragraph = parsed(source).tree.children[0];
+      const text =
+        paragraph?.type === "paragraph" ? paragraph.children[0] : undefined;
+      expect(text).toMatchObject({
+        type: "text",
+        value: source,
+        position: { start: { offset: 0 }, end: { offset: source.length } },
+      });
+    },
+  );
+
   it("keeps the exact source text of a text directive with a label", () => {
     const sentence = "Text :span[x]{a=1} end";
     const paragraph = parsed(sentence).tree.children[0];

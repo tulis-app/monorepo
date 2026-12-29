@@ -11,8 +11,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
-import { afterEach, describe, expect, it } from "vitest";
+import { createTestRepo, type TestRepo, repoTemplate } from "@tulis/testkit";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { runCli } from "./run-cli.js";
 import {
   firstPage,
@@ -74,9 +74,34 @@ async function repoWithHistory(editors: number): Promise<TestRepo> {
       date: new Date(Date.UTC(2026, 0, 1 + i, 12)),
     });
   }
-  repos.push(repo);
   await repo.createBranch("work");
   await repo.checkout("work");
+  return repo;
+}
+
+/** Four fixes in history, guide 1 edited and checked once; no `tulis index`. */
+const edited = repoTemplate(async () => {
+  const repo = await repoWithHistory(4);
+  await editGuide(repo);
+  await runCli(["check", GUIDE], capture(repo.dir).io);
+  return repo;
+});
+
+/** The same after `tulis index`, so the history is stored. */
+const indexed = repoTemplate(async () => {
+  const repo = await edited.copy();
+  await runIndex(repo.dir);
+  return repo;
+});
+
+afterAll(async () => {
+  await indexed.cleanup();
+  await edited.cleanup();
+});
+
+async function copyOf(template: typeof edited): Promise<TestRepo> {
+  const repo = await template.copy();
+  repos.push(repo);
   return repo;
 }
 
@@ -186,8 +211,7 @@ describe("tulis check: how sure", () => {
     "raises the score and names the edit when editors changed login to log in",
     { timeout: 60_000 },
     async () => {
-      const history = await repoWithHistory(4);
-      await editGuide(history);
+      const history = await copyOf(edited);
       // No `tulis index` yet, so no stored history: the same repo, without the evidence.
       const base = await confidenceOf(history.dir);
       expect(await textOf(history.dir)).not.toContain("Editors");
@@ -209,6 +233,7 @@ describe("tulis check: how sure", () => {
 
   it("says 1 commit for one commit", { timeout: 30_000 }, async () => {
     const repo = await repoWithHistory(1);
+    repos.push(repo);
     await editGuide(repo);
     await runIndex(repo.dir);
     expect(await textOf(repo.dir)).toContain(
@@ -217,9 +242,7 @@ describe("tulis check: how sure", () => {
   });
 
   it("ignores a damaged history file", { timeout: 60_000 }, async () => {
-    const repo = await repoWithHistory(4);
-    await editGuide(repo);
-    await runIndex(repo.dir);
+    const repo = await copyOf(indexed);
     const withHistory = await confidenceOf(repo.dir);
     writeFileSync(historyFile(repo.dir), "{ not json");
     const run = capture(repo.dir);
@@ -234,8 +257,7 @@ describe("tulis check: how sure", () => {
     "ignores stored history made with other doc settings",
     { timeout: 60_000 },
     async () => {
-      const repo = await repoWithHistory(4);
-      await editGuide(repo);
+      const repo = await copyOf(edited);
       const base = await confidenceOf(repo.dir);
       await runIndex(repo.dir);
       expect(await confidenceOf(repo.dir)).toBeGreaterThan(base);
@@ -251,9 +273,7 @@ describe("tulis check: how sure", () => {
   );
 
   it("writes nothing to the cache", { timeout: 60_000 }, async () => {
-    const repo = await repoWithHistory(4);
-    await editGuide(repo);
-    await runIndex(repo.dir);
+    const repo = await copyOf(indexed);
     // The first check may save the page's prod copy; the next ones must not change anything.
     await textOf(repo.dir);
     const cache = join(repo.dir, ".git", "tulis");
@@ -270,6 +290,7 @@ describe("tulis check: how sure", () => {
     { timeout: 30_000 },
     async () => {
       const repo = await repoWithHistory(4);
+      repos.push(repo);
       await editGuide(repo);
       await textOf(repo.dir);
       expect(listFiles(join(repo.dir, ".git", "tulis"))).not.toContain(
@@ -282,8 +303,7 @@ describe("tulis check: how sure", () => {
     "gives no history input in a shallow clone, even with an old history file",
     { timeout: 60_000 },
     async () => {
-      const source = await repoWithHistory(4);
-      await runIndex(source.dir);
+      const source = await copyOf(indexed);
       const parent = mkdtempSync(join(tmpdir(), "tulis-shallow-check-"));
       folders.push(parent);
       const clone = (name: string, depth: readonly string[]): string => {

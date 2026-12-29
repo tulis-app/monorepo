@@ -156,11 +156,63 @@ function directiveNames(result: ParsedMarkdown): (string | undefined)[] {
 
 const VARIANTS: VariantName[] = ["lf", "crlf", "bom"];
 
+/** Every node has its true offsets, lines and columns. */
+function expectExactPositions(result: ParsedMarkdown, variant: string): void {
+  for (const node of allNodes(result.tree)) {
+    const at = `${variant} ${node.type}`;
+    const position = node.position;
+    if (position === undefined) {
+      throw new Error(`${at} has no position`);
+    }
+    const { start, end } = position;
+    expect(start.offset, at).toBeDefined();
+    expect(end.offset, at).toBeDefined();
+    const startOffset = start.offset ?? -1;
+    const endOffset = end.offset ?? -1;
+    expect(startOffset, at).toBeGreaterThanOrEqual(0);
+    expect(endOffset, at).toBeGreaterThanOrEqual(startOffset);
+    expect(endOffset, at).toBeLessThanOrEqual(result.source.length);
+    expect({ line: start.line, column: start.column }, at).toEqual(
+      pointAt(result.source, startOffset),
+    );
+    expect({ line: end.line, column: end.column }, at).toEqual(
+      pointAt(result.source, endOffset),
+    );
+    // A text node followed by an inline node (a link, inline code) keeps the
+    // line ending inside its range, so only other nodes are checked.
+    if (node.type !== "root" && node.type !== "text") {
+      expect(/[\r\n]$/.test(sliceOf(result, node)), at).toBe(false);
+    }
+  }
+}
+
+/** Each node's type, and its lines and columns. */
+function shapeOf(result: ParsedMarkdown): object[] {
+  return allNodes(result.tree).map((node) => ({
+    type: node.type,
+    start: {
+      line: node.position?.start.line,
+      column: node.position?.start.column,
+    },
+    end: { line: node.position?.end.line, column: node.position?.end.column },
+  }));
+}
+
 describe("fixture docs parse", () => {
-  it.each(FIXTURES)("%s parses with the syntax for its extension", (name) => {
-    const result = parseFixture(name);
-    expect(result.syntax).toBe(name.endsWith(".mdx") ? "mdx" : "markdown");
-    expect(result.tree.children.length).toBeGreaterThan(5);
+  it.each(FIXTURES)("%s: exact and the same in LF, CRLF and BOM", (name) => {
+    const text = readFixture(name);
+    const sources = { lf: text, crlf: variantText(text, "crlf"), bom: text };
+    const lf = parseFixture(name);
+    expect(lf.syntax).toBe(name.endsWith(".mdx") ? "mdx" : "markdown");
+    expect(lf.tree.children.length).toBeGreaterThan(5);
+    expect(shapeOf(lf).length).toBeGreaterThan(20);
+    for (const variant of VARIANTS) {
+      const result = parseFixture(name, variant);
+      expect(result.hasBom, variant).toBe(variant === "bom");
+      expect(result.source, variant).toBe(sources[variant]);
+      expectExactPositions(result, variant);
+      expect(shapeOf(result), variant).toEqual(shapeOf(lf));
+    }
   });
 
   it("no .md fixture has an mdx node type", () => {
@@ -294,79 +346,20 @@ describe("fixture docs parse", () => {
     expect(esm.some((v) => v?.startsWith("import Tabs"))).toBe(true);
     expect(esm).toContain('export const version = "2.0";');
   });
-});
 
-describe.each(VARIANTS)("positions in the %s variant", (variant) => {
-  it.each(FIXTURES)("%s: every node position is exact", (name) => {
-    const result = parseFixture(name, variant);
-    for (const node of allNodes(result.tree)) {
-      const position = node.position;
-      if (position === undefined) {
-        throw new Error(`${node.type} has no position`);
-      }
-      const { start, end } = position;
-      expect(start.offset, node.type).toBeDefined();
-      expect(end.offset, node.type).toBeDefined();
-      const startOffset = start.offset ?? -1;
-      const endOffset = end.offset ?? -1;
-      expect(startOffset).toBeGreaterThanOrEqual(0);
-      expect(endOffset).toBeGreaterThanOrEqual(startOffset);
-      expect(endOffset).toBeLessThanOrEqual(result.source.length);
-      expect({ line: start.line, column: start.column }, node.type).toEqual(
-        pointAt(result.source, startOffset),
-      );
-      expect({ line: end.line, column: end.column }, node.type).toEqual(
-        pointAt(result.source, endOffset),
-      );
-    }
+  it("mdx.mdx can hold a table", () => {
+    const text = readFixture("mdx.mdx") + "\n| a | b |\n| - | - |\n| 1 | 2 |\n";
+    const result = parseMarkdown(text, "mdx");
+    const last = result.kind === "parsed" ? result.tree.children.at(-1) : null;
+    expect(last?.type).toBe("table");
   });
 
-  // A text node followed by an inline node (a link, inline code) keeps the
-  // line ending inside its range, so only other nodes are checked.
-  it.each(FIXTURES)("%s: no other node ends on a line ending", (name) => {
-    const result = parseFixture(name, variant);
-    for (const node of allNodes(result.tree)) {
-      if (node.type === "root" || node.type === "text") {
-        continue;
-      }
-      const slice = sliceOf(result, node);
-      expect(slice.endsWith("\n"), node.type).toBe(false);
-      expect(slice.endsWith("\r"), node.type).toBe(false);
-    }
-  });
-});
-
-describe("the three variants agree", () => {
-  it.each(FIXTURES)("%s: same node types and line/column", (name) => {
-    const summaries = VARIANTS.map((variant) =>
-      allNodes(parseFixture(name, variant).tree).map((node) => ({
-        type: node.type,
-        start: {
-          line: node.position?.start.line,
-          column: node.position?.start.column,
-        },
-        end: {
-          line: node.position?.end.line,
-          column: node.position?.end.column,
-        },
-      })),
-    );
-    expect(summaries[1]).toEqual(summaries[0]);
-    expect(summaries[2]).toEqual(summaries[0]);
-    expect(summaries[0]?.length).toBeGreaterThan(20);
-  });
-
-  it.each(FIXTURES)("%s: hasBom and source", (name) => {
-    const lf = readFixture(name);
-    const lfResult = parseFixture(name, "lf");
-    const crlfResult = parseFixture(name, "crlf");
-    const bomResult = parseFixture(name, "bom");
-    expect(lfResult.hasBom).toBe(false);
-    expect(crlfResult.hasBom).toBe(false);
-    expect(bomResult.hasBom).toBe(true);
-    expect(bomResult.source).toBe(lf);
-    expect(lfResult.source).toBe(lf);
-    expect(crlfResult.source).toBe(lf.replaceAll("\n", "\r\n"));
+  it("keeps a byte-order mark that is not at the start", () => {
+    const text = readFixture("plain.md") + BOM;
+    expect(parseMarkdown(text, "markdown")).toMatchObject({
+      hasBom: false,
+      source: text,
+    });
   });
 
   it("the fixture files really contain a tab and are 20 to 60 lines", () => {

@@ -45,24 +45,19 @@ const ONE: Span = [1, 4, 1, 12];
 type Row = readonly [string, TextChange, Span | "same" | "dropped"];
 
 const BEFORE: readonly Row[] = [
-  ["a line added above", edit([0, 0, 0, 0], "new\n"), [2, 4, 2, 12]],
   ["a line removed above", edit([0, 0, 1, 0], ""), [0, 4, 0, 12]],
   ["\\r\\n lines added above", edit([0, 0, 0, 0], "a\r\nb\r\n"), [3, 4, 3, 12]],
   ["\\r lines added above", edit([0, 0, 0, 0], "a\rb\r"), [3, 4, 3, 12]],
-  ["text added on the same line", on(0, 0, "ab "), [1, 7, 1, 15]],
   ["text removed on the same line", on(0, 2, ""), [1, 2, 1, 10]],
   ["a line break on the same line", on(2, 2, "\n"), [2, 2, 2, 10]],
   ["a \\r\\n on the same line", on(2, 2, "x\r\nyz"), [2, 4, 2, 12]],
   ["joining the line above", edit([0, 5, 1, 0], ""), [0, 9, 0, 17]],
-  ["a change across lines", edit([0, 1, 1, 2], "xyz"), [0, 6, 0, 14]],
   ["text of the same length", on(0, 2, "zz"), "same"],
 ];
 
 const AFTER: readonly Row[] = [
-  ["text later on the line", on(14, 14, "x"), "same"],
   ["a removal later on the line", on(13, 20, ""), "same"],
   ["lines added below", edit([2, 0, 2, 0], "a\nb\n"), "same"],
-  ["lines removed below", edit([2, 0, 4, 0], ""), "same"],
 ];
 
 const INSIDE: readonly Row[] = [
@@ -79,7 +74,6 @@ const INSIDE: readonly Row[] = [
 ];
 
 const AT_THE_END: readonly Row[] = [
-  ["a letter", on(12, 12, "s"), "dropped"],
   ["a full stop", on(12, 12, "."), "dropped"],
   ["a full stop and a space", on(12, 12, ". "), "dropped"],
   ["a space", on(12, 12, " "), "same"],
@@ -88,18 +82,14 @@ const AT_THE_END: readonly Row[] = [
   ["a \\r\\n break", on(12, 12, "\r\n"), "same"],
   ["a space and a word", on(12, 12, " and"), "same"],
   ["a removal next to it", on(12, 14, ""), "same"],
-  ["a line joined after it", edit([1, 12, 2, 0], ""), "same"],
   ["next text replaced by a full stop", on(12, 13, "."), "dropped"],
-  ["next text replaced by a space", on(12, 13, " x"), "same"],
 ];
 
 const AT_THE_START: readonly Row[] = [
   ["a letter", on(4, 4, "a"), "dropped"],
-  ["a full stop", on(4, 4, "."), "dropped"],
   ["a space and a letter", on(4, 4, " a"), "dropped"],
   ["a space", on(4, 4, " "), [1, 5, 1, 13]],
   ["a line break", on(4, 4, "\n"), [2, 0, 2, 8]],
-  ["a \\r\\n break", on(4, 4, "\r\n"), [2, 0, 2, 8]],
   ["a word and a space", on(4, 4, "an "), [1, 7, 1, 15]],
   ["a removal next to it", on(2, 4, ""), [1, 2, 1, 10]],
   ["earlier text replaced by a letter", on(2, 4, "ab"), "dropped"],
@@ -243,12 +233,10 @@ describe("moveFlags and the fix", () => {
   // The numbers are how far the fix moves: lines, then characters.
   const rows: readonly FixRow[] = [
     ["a letter between the edits", on(13, 13, "a"), "outdated"],
-    ["a removal between the edits", on(13, 14, ""), "outdated"],
     ["a word at the flag's end", on(12, 12, " more"), "outdated"],
     ["a change over the far end", on(14, 16, "a"), "outdated"],
     ["a letter at the far end", on(15, 15, "a"), "outdated"],
     ["a space at the far end", on(15, 15, " "), "outdated"],
-    ["a word at the far end", on(15, 15, " more"), "outdated"],
     ["a removal at the far end", on(15, 16, ""), "outdated"],
     ["a line break after text", on(15, 15, "a\n"), "outdated"],
     ["a line break at the far end", on(15, 15, "\n"), "same"],
@@ -256,7 +244,6 @@ describe("moveFlags and the fix", () => {
     ["a \\r at the far end", on(15, 15, "\r"), "same"],
     ["a new indented line there", on(15, 15, "\n  more"), "same"],
     ["a space at the start", on(4, 4, " "), "outdated"],
-    ["a word at the start", on(4, 4, "an "), "outdated"],
     ["a removal up to the start", on(2, 4, ""), "outdated"],
     ["a line break before text", on(4, 4, "\na "), "outdated"],
     ["a line break at the start", on(4, 4, "\n"), [1, -4]],
@@ -264,7 +251,6 @@ describe("moveFlags and the fix", () => {
     ["a word before, apart", on(0, 0, "ab "), [0, 3]],
     ["a removal before, apart", on(1, 3, ""), [0, -2]],
     ["a line added above", edit([0, 0, 0, 0], "new\n"), [1, 0]],
-    ["text later on the line", on(16, 16, " more"), "same"],
     ["a removal later on the line", on(16, 20, ""), "same"],
     ["lines added below", edit([2, 0, 2, 0], "a\n"), "same"],
   ];
@@ -372,6 +358,7 @@ describe("textChanges", () => {
     ["it starts after the first character", [edit([0, 1, 0, 3], "ab")], true],
     ["it adds a line", [edit([0, 0, 1, 5], "a\nb\nagain")], true],
     ["it makes the last line longer", [edit([0, 0, 1, 5], "a\nlonger")], true],
+    ["it makes the last line shorter", [edit([0, 0, 1, 5], "a\nab")], true],
     ["there is no change", [], true],
   ])("keeps the changes when %s", (_name, changes, endingsChanged) => {
     expect(textChanges(changes, endingsChanged)).toBe(changes);

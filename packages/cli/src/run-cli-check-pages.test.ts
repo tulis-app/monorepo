@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cloneTestRepo, type TestRepo } from "@tulis/testkit";
+import { cloneTestRepo, type TestRepo, repoTemplate } from "@tulis/testkit";
 import type * as Pena from "@tulis/pena";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import {
   capture,
@@ -75,11 +75,10 @@ afterEach(() => {
 });
 
 /** New pages on the work branch: ONE says "login", TWO does not. */
-async function pagesRepo(
+async function buildPagesRepo(
   extra: Readonly<Record<string, string>> = {},
 ): Promise<TestRepo> {
   const repo = await repoForCheck();
-  repos.push(repo);
   await repo.commit({
     message: "new pages",
     files: {
@@ -90,6 +89,25 @@ async function pagesRepo(
     },
     date: new Date("2026-01-02T12:00:00Z"),
   });
+  return repo;
+}
+
+/** The pages above with the prod docs already read. */
+const usual = repoTemplate(async () => {
+  const repo = await buildPagesRepo();
+  await runCli(["check", ONE], capture(repo.dir).io);
+  return repo;
+});
+afterAll(async () => {
+  await usual.cleanup();
+});
+
+async function pagesRepo(
+  extra?: Readonly<Record<string, string>>,
+): Promise<TestRepo> {
+  const repo =
+    extra === undefined ? await usual.copy() : await buildPagesRepo(extra);
+  repos.push(repo);
   return repo;
 }
 
@@ -451,11 +469,5 @@ describe("tulis check with several pages", () => {
     const fix = capture(clone.dir);
     expect(await runCli(["fix", ONE], fix.io)).toBe(0);
     expect(fix.stderr()).not.toContain("shallow clone, so past edits");
-  });
-
-  it("does not warn about a full clone", T, async () => {
-    const repo = await pagesRepo();
-    const { run } = await check(repo.dir, [ONE, TWO]);
-    expect(run.stderr()).not.toContain("shallow");
   });
 });

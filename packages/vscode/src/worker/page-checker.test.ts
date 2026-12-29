@@ -14,7 +14,7 @@ import {
   type PageCheckSession,
   type SessionPageCheck,
 } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, repoTemplate, type TestRepo } from "@tulis/testkit";
 import {
   afterAll,
   afterEach,
@@ -166,7 +166,22 @@ async function houseRepo(
   return repo;
 }
 
-async function ownRepo(
+// Learned once, so that a copy of it is checked without being learned again.
+const house = repoTemplate(async () => {
+  const repo = await houseRepo();
+  await createFolderIndexer({ gitPath: undefined }).index(repo.dir);
+  return repo;
+});
+
+/** This test's copy of the learned house repo. */
+async function ownRepo(): Promise<TestRepo> {
+  const repo = await house.copy();
+  repos.push(repo);
+  return repo;
+}
+
+/** A repo built for one test, which nothing has learned yet. */
+async function newRepo(
   extra: Readonly<Record<string, string>> = {},
   branch = "main",
 ): Promise<TestRepo> {
@@ -253,8 +268,8 @@ let shared: TestRepo;
 let other: TestRepo;
 
 beforeAll(async () => {
-  shared = await houseRepo();
-  other = await houseRepo();
+  shared = await house.copy();
+  other = await house.copy();
 }, 60_000);
 
 afterEach(async () => {
@@ -268,9 +283,10 @@ afterEach(async () => {
   for (const repo of repos.splice(0)) repo.cleanup();
 });
 
-afterAll(() => {
+afterAll(async () => {
   shared.cleanup();
   other.cleanup();
+  await house.cleanup();
 });
 
 /** The words each flag covers, read the way the editor counts. */
@@ -628,7 +644,7 @@ describe("a folder that can't be checked", SLOW, () => {
   });
 
   it("has no main branch", async () => {
-    const repo = await ownRepo({}, "trunk");
+    const repo = await newRepo({}, "trunk");
     expect(await check(repo, DRIFT)).toStrictEqual({
       ...failed("no-prod-branch"),
       branch: "main",
@@ -664,12 +680,13 @@ describe("the order of the work", SLOW, () => {
   it("uses the new docs after the main branch moved", async () => {
     // With no word chosen by the team, the docs alone decide.
     const words = TEAM_WORDS.replace("    preferred: widget\n", "");
-    const repo = await ownRepo({ ".tulis/variants.yaml": words });
+    const repo = await newRepo({ ".tulis/variants.yaml": words });
     const checker = newChecker();
     const text = "# New page\n\nOpen the gizmo and the widget.\n";
-    expect(
-      covered(text, flagsOf(await check(repo, text, PAGE, checker))),
-    ).toEqual(["hint: gizmo"]);
+    // Nothing has learned this repo, so the check does it.
+    const first = await check(repo, text, PAGE, checker);
+    expect(first).toMatchObject({ kind: "checked", lines: "all" });
+    expect(covered(text, flagsOf(first))).toEqual(["hint: gizmo"]);
     await repo.checkout("main");
     const files: Record<string, string> = {};
     for (let number = 1; number <= 8; number += 1) {
@@ -685,7 +702,7 @@ describe("the order of the work", SLOW, () => {
   });
 
   it("waits for its folder to be learned, and builds once", async () => {
-    const repo = await ownRepo();
+    const repo = await newRepo();
     const { learn, checker } = learnerAndChecker();
     const release = hold("learn", repo.dir);
     const learned = learn(repo);
@@ -773,7 +790,7 @@ describe("the local stats", SLOW, () => {
   it("name a shipped check and the day, and no team word group", async () => {
     // Without the team's own "log-in" group, the shipped one is used.
     const words = TEAM_WORDS.replace(/ {2}- id: log-in[^]*?(?= {2}- id)/, "");
-    const repo = await ownRepo({ ".tulis/variants.yaml": words });
+    const repo = await newRepo({ ".tulis/variants.yaml": words });
     const checker = newChecker();
     const before = localDay(new Date());
     await check(repo, DRIFT, PAGE, checker);
