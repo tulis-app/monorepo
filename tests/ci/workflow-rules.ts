@@ -6,7 +6,9 @@ export interface WorkflowFinding {
   text: string; // the trimmed line
 }
 
-const USES_LINE = /^(?:- +)?uses:(.*)$/;
+// YAML also allows the key in quotes, with a space before the colon, or inside
+// { }. The last is always reported, because its value ends with a bracket.
+const USES_LINE = /^(?:- +|.*[{,] *)?["']?uses["']? *:(.*)$/;
 
 // owner/repo or owner/repo/sub/path, then @ and a 40 character lowercase hex
 // SHA, optionally quoted, optionally followed by spaces and a comment.
