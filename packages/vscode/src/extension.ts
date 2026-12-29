@@ -70,6 +70,7 @@ import {
   type WorkerSetup,
 } from "./worker/messages.js";
 import { isCheck } from "./worker/team-messages.js";
+import { WORKER_LIMITS } from "./worker/worker-limits.js";
 
 /** The parts of VS Code's context that starting up needs. */
 export type StartContext = Pick<
@@ -86,6 +87,7 @@ export type StartWorker = (setup: WorkerSetup) => EngineWorker;
 const startPackedWorker: StartWorker = (setup) =>
   new Worker(new URL("./engine/editor-worker.js", import.meta.url), {
     workerData: setup,
+    resourceLimits: WORKER_LIMITS,
   });
 
 // Flags are only ever found on pages that are files.

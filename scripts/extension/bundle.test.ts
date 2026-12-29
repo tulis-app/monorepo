@@ -20,6 +20,7 @@ import { resolveGitPath } from "@tulis/pena";
 import { createTestRepo, type TestRepo } from "@tulis/testkit";
 import type { Metafile } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WORKER_LIMITS } from "../bench/worker-client.ts";
 import { bundleExtension, REPO_ROOT, type BundleResult } from "./bundle.ts";
 
 const run = promisify(execFile);
@@ -236,6 +237,21 @@ describe("the built files", () => {
     const styles = await readFile(join(folder, "panel.css"), "utf8");
     expect(matching(FORBIDDEN_IN_SCRIPT, script)).toEqual([]);
     expect(matching(FORBIDDEN_IN_STYLES, styles)).toEqual([]);
+  });
+
+  it("start the worker with the same memory limits as the speed test", async () => {
+    const file = join(outDir, "bundle", "extension.js");
+    const starter = await readFile(file, "utf8");
+    expect(starter).toMatch(
+      /new Worker\(new URL\("\.\/engine\/editor-worker\.js"[^;]*resourceLimits: WORKER_LIMITS\b/,
+    );
+    const packed = /var WORKER_LIMITS = Object\.freeze\((\{[^}]*\})\)/.exec(
+      starter,
+    )?.[1];
+    const benched = Object.entries(WORKER_LIMITS).map(
+      ([name, value]) => `${name}:${String(value)}`,
+    );
+    expect(packed?.replace(/\s/g, "")).toBe(`{${benched.join(",")}}`);
   });
 
   it("keep the engine out of the starter", () => {

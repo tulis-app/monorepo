@@ -8,8 +8,8 @@ import type {
   ReviewDecisions,
 } from "./review-types.js";
 
-// The shipped seed list grows over time, so most tests merge into this fixed
-// empty list. A Windows checkout may give the shipped file CRLF line endings;
+// The shipped seed list is full, so most tests merge into this fixed empty
+// list. A Windows checkout may give the shipped file CRLF line endings;
 // the expected texts below use LF (the CRLF case has its own test).
 const EMPTY_SEEDS = [
   "# Variant groups shipped with Pena. Same format as a team's .tulis/variants.yaml.",
@@ -234,22 +234,37 @@ describe("mergeIntoSeeds", () => {
     expect(mergeIntoSeeds(REAL_SEEDS, decisions([])).text).toBe(REAL_SEEDS);
   });
 
+  const FRESH: ProposedGroup = {
+    id: "zz-test-group",
+    kind: "synonym",
+    variants: ["zzq alpha", "zzq beta"],
+  };
+
   it("adds one group to the shipped list and keeps it valid", () => {
-    const before = parseSeedGroups(REAL_SEEDS);
-    const fresh: ProposedGroup = {
-      id: "zz-test-group",
-      kind: "synonym",
-      variants: ["zzq alpha", "zzq beta"],
-    };
+    // The shipped list is full, so cut its last group to make room for one.
+    const roomForOne = REAL_SEEDS.slice(0, REAL_SEEDS.lastIndexOf("  - id: "));
+    const before = parseSeedGroups(roomForOne);
+    expect(before).toHaveLength(parseSeedGroups(REAL_SEEDS).length - 1);
     const result = mergeIntoSeeds(
-      REAL_SEEDS,
-      decisions([candidate(fresh, "accept")]),
+      roomForOne,
+      decisions([candidate(FRESH, "accept")]),
     );
     expect(result.added).toEqual(["zz-test-group"]);
-    expect(result.text.startsWith(REAL_SEEDS.trimEnd())).toBe(true);
-    const after = parseSeedGroups(result.text);
-    expect(after).toHaveLength(before.length + 1);
-    expect(after.at(-1)).toEqual({ ...fresh, source: "seed" });
+    expect(result.text.startsWith(roomForOne.trimEnd())).toBe(true);
+    expect(parseSeedGroups(result.text)).toEqual([
+      ...before,
+      { ...FRESH, source: "seed" },
+    ]);
+  });
+
+  it("refuses to add a group to the full shipped list", () => {
+    expect(() =>
+      mergeIntoSeeds(REAL_SEEDS, decisions([candidate(FRESH, "accept")])),
+    ).toThrow(
+      new SeedListError(
+        "The built-in seed list is invalid: groups: line 3: groups must have from 0 to 1000 entries.",
+      ),
+    );
   });
 
   it("throws SeedListError for a broken seed file", () => {

@@ -5,6 +5,7 @@ import type { Observation } from "../extract/observation.js";
 import type { IgnoredRange, SourceRange } from "../markdown/ignored-ranges.js";
 import type { Token } from "../language/tokens.js";
 import type { PreparedDoc, PreparedSentence } from "../prepare/prepare-doc.js";
+import { keepForFrozenList } from "../terms/keep-for-frozen-list.js";
 import {
   createTermMatcher,
   type TermEntry,
@@ -19,7 +20,7 @@ import {
   type TemplateSlot,
 } from "./template-types.js";
 
-/** Everything buildTemplates needs from the variant groups, built once per analyser. */
+/** Everything buildTemplates needs from the variant groups. Shared, so frozen. */
 export interface TemplateTerms {
   /** One matcher over every group's variants. */
   readonly matcher: TermMatcher;
@@ -39,10 +40,7 @@ export function groupPlaceholder(groupId: string): string {
   return "{" + groupId.toUpperCase().replaceAll("-", "_") + "}";
 }
 
-/** Built once from the resolved variant groups (synonym and verb-noun). */
-export function createTemplateTerms(
-  groups: readonly VariantGroup[],
-): TemplateTerms {
+function buildTemplateTerms(groups: readonly VariantGroup[]): TemplateTerms {
   const placeholders: string[] = [];
   const groupIds: string[] = [];
   const entries: TermEntry[] = [];
@@ -59,7 +57,20 @@ export function createTemplateTerms(
       entries.push({ text: group.verb, group: number });
     }
   }
-  return { matcher: createTermMatcher(entries), placeholders, groupIds };
+  return Object.freeze({
+    matcher: Object.freeze(createTermMatcher(entries)),
+    placeholders: Object.freeze(placeholders),
+    groupIds: Object.freeze(groupIds),
+  });
+}
+
+const keptTemplateTerms = keepForFrozenList(buildTemplateTerms);
+
+/** Built from the resolved variant groups (synonym and verb-noun). */
+export function createTemplateTerms(
+  groups: readonly VariantGroup[],
+): TemplateTerms {
+  return keptTemplateTerms(groups);
 }
 
 /** A group match as a run of whole tokens, first to last (inclusive). */

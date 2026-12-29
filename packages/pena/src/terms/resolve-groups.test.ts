@@ -25,6 +25,23 @@ describe("resolveVariantGroups", () => {
     const result = resolveVariantGroups(seeds, team([]));
     expect(result.groups).toEqual(seeds);
     expect(result.unmatchedDisabled).toEqual([]);
+    expect(Object.isFrozen(result.groups)).toBe(true);
+  });
+
+  it("gives back a frozen seed list itself only when the team changes nothing", () => {
+    const frozen = Object.freeze([...seeds]);
+    expect(resolveVariantGroups(frozen, team([])).groups).toBe(frozen);
+    const changes: TeamVariants[] = [
+      team([syn("x", ["x1", "x2"], "team")]),
+      team([], ["b"]),
+      {
+        ...team([]),
+        seedPreferences: [{ id: "a", preferred: "a2", key: "k", line: 1 }],
+      },
+    ];
+    for (const change of changes) {
+      expect(resolveVariantGroups(frozen, change).groups).not.toBe(frozen);
+    }
   });
 
   it("replaces a seed in place with the team group", () => {

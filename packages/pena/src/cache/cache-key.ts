@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { VariantGroup } from "../config/variants-types.js";
+import { keepForFrozenList } from "../terms/keep-for-frozen-list.js";
 
 /** Changes when the cache file layout or JSON shapes change. */
 export const CACHE_FORMAT_VERSION = 1;
@@ -42,17 +43,23 @@ function canonicalJson(value: unknown, depth: number): string {
   return JSON.stringify(value);
 }
 
-/**
- * SHA-256 (64 lower hex) of the canonical JSON of the resolved groups. A chosen
- * term is left out: it does not change what is read from the docs.
- */
-export function hashVariantGroups(groups: readonly VariantGroup[]): string {
+function computeGroupsHash(groups: readonly VariantGroup[]): string {
   const read = groups.map((group) =>
     group.kind === "synonym" ? { ...group, preferred: undefined } : group,
   );
   return createHash("sha256")
     .update(canonicalJson(read, 0), "utf8")
     .digest("hex");
+}
+
+const keptGroupsHash = keepForFrozenList(computeGroupsHash);
+
+/**
+ * SHA-256 (64 lower hex) of the canonical JSON of the resolved groups. A chosen
+ * term is left out: it does not change what is read from the docs.
+ */
+export function hashVariantGroups(groups: readonly VariantGroup[]): string {
+  return keptGroupsHash(groups);
 }
 
 /** Uses CACHE_FORMAT_VERSION and ANALYSIS_VERSION. */

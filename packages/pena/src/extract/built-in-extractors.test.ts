@@ -59,6 +59,15 @@ describe("createBuiltInExtractors", () => {
     expect(() => createExtractorRegistry(first)).not.toThrow();
   });
 
+  it("reuses the word extractors for a frozen list", () => {
+    const frozen = Object.freeze([...groups]);
+    const words = () => createBuiltInExtractors({ groups: frozen }).slice(0, 2);
+    const first = words();
+    expect(words()[0]).toBe(first[0]);
+    expect(words()[1]).toBe(first[1]);
+    expect(first.every((extractor) => Object.isFrozen(extractor))).toBe(true);
+  });
+
   it("passes the proper nouns to the heading case extractor", () => {
     const doc = prepareDoc("# Disable Datadog\n", "markdown");
     if (doc.kind !== "prepared") throw new Error("not prepared");
