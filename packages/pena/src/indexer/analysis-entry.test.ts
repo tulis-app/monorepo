@@ -5,6 +5,7 @@ import type {
   SkippedAnalysis,
 } from "./doc-analysis.js";
 import { parseDocAnalysis } from "./analysis-entry.js";
+import { acceptedBreaks } from "../test-support/refused-fields.js";
 
 type Json = Record<string, unknown>;
 
@@ -25,7 +26,8 @@ function analysed(): AnalysedDoc {
         value: "log-in",
         range: { start: 10, end: 16 },
         line: 2,
-        text: "Use log-in to start.",
+        // Spaces around the text are kept.
+        text: "  Use log-in to start. ",
       },
       {
         dimension: "heading.case.h1",
@@ -44,7 +46,8 @@ function analysed(): AnalysedDoc {
       {
         dimension: "heading.case.h2plus",
         value: "sentence",
-        range: { start: 50, end: 60 },
+        // An empty range is allowed.
+        range: { start: 50, end: 50 },
         line: 7,
         text: "Next steps",
       },
@@ -57,8 +60,12 @@ function analysed(): AnalysedDoc {
       ["docker", 3, 1],
       ["tulis", 0, 7],
     ],
-    wordForms: [["docker", "Docker", 3, 0, 0]],
-    problems: [{ extractorId: "term.synonym", kind: "bad-finding", count: 2 }],
+    wordForms: [["docker", "Docker", 3, 1, 2]],
+    problems: [
+      { extractorId: "term.synonym", kind: "bad-finding", count: 2 },
+      { extractorId: "term.synonym", kind: "too-many", count: 1 },
+      { extractorId: "term.verb-noun", kind: "too-many", count: 1 },
+    ],
     templates: [],
   };
 }
@@ -74,17 +81,37 @@ function parseEdited(edit: (json: Json) => void): DocAnalysis | undefined {
   return parseDocAnalysis(json);
 }
 
-function obs(json: Json, index = 0): Json {
-  return (json["observations"] as Json[])[index] as Json;
-}
-
-function skipped(extra: Json = {}): unknown {
+function skipped(extra: Json = {}): Json {
   return { kind: "skipped", syntax: "mdx", reason: "invalid-mdx", ...extra };
 }
+
+/** The object at a path such as "observations.0.range". */
+function at(json: Json, path: string): Json {
+  let found = json;
+  for (const key of path.split(".")) {
+    found = found[key] as Json;
+  }
+  return found;
+}
+
+const COUNTS = [
+  -1,
+  1.5,
+  Number.MAX_SAFE_INTEGER + 1,
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  "1",
+  null,
+];
+const NOT_OBJECTS = [null, 5, "text", true, []];
+const NOT_LISTS = [null, 5, "text", {}];
 
 describe("round trip", () => {
   it("keeps a full analysed doc", () => {
     expect(viaJson(analysed())).toEqual(analysed());
+    const frontmatter = { format: "toml", fields: [["title", "Set up"]] };
+    const toml = { ...analysed(), frontmatter };
+    expect(viaJson(toml)).toEqual(toml);
   });
 
   it("parses a missing frontmatter key as undefined", () => {
@@ -132,8 +159,11 @@ describe("round trip", () => {
     if (result?.kind !== "analysed") {
       throw new Error("expected analysed");
     }
-    expect(result.observations).not.toBe(json["observations"]);
-    expect(result.observations[0]).not.toBe(obs(json));
+    for (const [key, part] of Object.entries(result)) {
+      expect(Object.isFrozen(part) || key === "frontmatter", key).toBe(true);
+      expect(typeof part === "string" || part !== json[key], key).toBe(true);
+    }
+    expect(result.observations[0]).not.toBe(at(json, "observations.0"));
     expect(Object.keys(result).sort()).toEqual([
       "frontmatter",
       "kind",
@@ -155,7 +185,7 @@ describe("round trip", () => {
   });
 
   it("returns a fresh copy of a skipped doc", () => {
-    const json = skipped({ message: "x" }) as Json;
+    const json = skipped({ message: "x" });
     const result = parseDocAnalysis(json);
     expect(result).not.toBe(json);
     expect(Object.keys(result ?? {}).sort()).toEqual([
@@ -167,566 +197,263 @@ describe("round trip", () => {
       "syntax",
     ]);
   });
+
+  it("keeps each text at its limit", () => {
+    for (const [path, key, length] of [
+      ["observations.0", "value", 200],
+      ["observations.0", "text", 300],
+      ["frontmatter.fields.0", "0", 1_000],
+      ["frontmatter.fields.0", "1", 1_000],
+    ] as const) {
+      const text = "a".repeat(length);
+      const result = parseEdited((j) => (at(j, path)[key] = text));
+      expect(result, `${path}.${key}`).toBeDefined();
+    }
+    const message = "m".repeat(500);
+    expect(parseDocAnalysis(skipped({ message }))).toBeDefined();
+  });
 });
 
 describe("refuses", () => {
-  it.each([null, undefined, 5, "text", true, [], [analysed()]])(
-    "a non-object (%j)",
-    (value) => {
-      expect(parseDocAnalysis(value)).toBeUndefined();
-    },
-  );
+  /** The analysed doc with one title heading and one word case entry. */
+  function good(): Json {
+    const json = JSON.parse(JSON.stringify(analysed())) as Json;
+    json["titleHeadings"] = [{ observation: 1, keys: ["app", "set"] }];
+    json["wordCase"] = [["docker", 3, 1]];
+    return json;
+  }
 
-  it("a wrong kind", () => {
-    expect(parseEdited((j) => (j["kind"] = "other"))).toBeUndefined();
-  });
-
-  it("a wrong syntax", () => {
-    expect(parseEdited((j) => (j["syntax"] = "rst"))).toBeUndefined();
-  });
-
-  it("an object with a non-plain prototype", () => {
+  it("anything that is not a plain object", () => {
     class Fake {
       kind = "skipped";
       syntax = "mdx";
       reason = "invalid-mdx";
     }
-    expect(parseDocAnalysis(new Fake())).toBeUndefined();
-  });
-
-  describe("an extra key", () => {
-    it("at the top", () => {
-      expect(parseEdited((j) => (j["extra"] = 1))).toBeUndefined();
-    });
-    it("in an observation", () => {
-      expect(parseEdited((j) => (obs(j)["extra"] = 1))).toBeUndefined();
-    });
-    it("in a range", () => {
-      expect(
-        parseEdited((j) => ((obs(j)["range"] as Json)["extra"] = 1)),
-      ).toBeUndefined();
-    });
-    it("in a title heading", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["titleHeadings"] as Json[])[0] as Json)["extra"] = 1),
-        ),
-      ).toBeUndefined();
-    });
-    it("in frontmatter", () => {
-      expect(
-        parseEdited((j) => ((j["frontmatter"] as Json)["extra"] = 1)),
-      ).toBeUndefined();
-    });
-    it("in a problem", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["extra"] = 1),
-        ),
-      ).toBeUndefined();
-    });
-    it("in a skipped doc", () => {
-      expect(parseDocAnalysis(skipped({ extra: 1 }))).toBeUndefined();
-    });
-    it("in a skipped doc that holds analysed fields", () => {
-      expect(parseDocAnalysis(skipped({ observations: [] }))).toBeUndefined();
-    });
-  });
-
-  describe("a missing key", () => {
-    it("observations", () => {
-      expect(parseEdited((j) => delete j["observations"])).toBeUndefined();
-    });
-    it("text in an observation", () => {
-      expect(parseEdited((j) => delete obs(j)["text"])).toBeUndefined();
-    });
-    it("reason in a skipped doc", () => {
-      expect(
-        parseDocAnalysis({ kind: "skipped", syntax: "mdx" }),
-      ).toBeUndefined();
-    });
-  });
-
-  describe("a wrong type", () => {
-    it("frontmatter null", () => {
-      expect(parseEdited((j) => (j["frontmatter"] = null))).toBeUndefined();
-    });
-    it("frontmatter format", () => {
-      expect(
-        parseEdited((j) => ((j["frontmatter"] as Json)["format"] = "json")),
-      ).toBeUndefined();
-    });
-    it("frontmatter fields as an object", () => {
-      expect(
-        parseEdited((j) => ((j["frontmatter"] as Json)["fields"] = {})),
-      ).toBeUndefined();
-    });
-    it("a frontmatter pair of three", () => {
-      expect(
-        parseEdited(
-          (j) => ((j["frontmatter"] as Json)["fields"] = [["a", "b", "c"]]),
-        ),
-      ).toBeUndefined();
-    });
-    it("a frontmatter value that is a number", () => {
-      expect(
-        parseEdited((j) => ((j["frontmatter"] as Json)["fields"] = [["a", 1]])),
-      ).toBeUndefined();
-    });
-    it("a frontmatter value over 1000 characters", () => {
-      const fields = (value: string): unknown => [["a", value]];
-      expect(
-        parseEdited(
-          (j) =>
-            ((j["frontmatter"] as Json)["fields"] = fields("v".repeat(1000))),
-        ),
-      ).toBeDefined();
-      expect(
-        parseEdited(
-          (j) =>
-            ((j["frontmatter"] as Json)["fields"] = fields("v".repeat(1001))),
-        ),
-      ).toBeUndefined();
-    });
-    it("a frontmatter key over 1000 characters", () => {
-      expect(
-        parseEdited(
-          (j) =>
-            ((j["frontmatter"] as Json)["fields"] = [["k".repeat(1001), "v"]]),
-        ),
-      ).toBeUndefined();
-    });
-    it("duplicate frontmatter keys", () => {
-      expect(
-        parseEdited(
-          (j) =>
-            ((j["frontmatter"] as Json)["fields"] = [
-              ["a", "1"],
-              ["a", "2"],
-            ]),
-        ),
-      ).toBeUndefined();
-    });
-    it("observations as an object", () => {
-      expect(parseEdited((j) => (j["observations"] = {}))).toBeUndefined();
-    });
-    it("an observation that is an array", () => {
-      expect(parseEdited((j) => (j["observations"] = [[]]))).toBeUndefined();
-    });
-    it("a range that is an array", () => {
-      expect(parseEdited((j) => (obs(j)["range"] = [1, 2]))).toBeUndefined();
-    });
-    it("a numeric value", () => {
-      expect(parseEdited((j) => (obs(j)["value"] = 5))).toBeUndefined();
-    });
-    it("a numeric text", () => {
-      expect(parseEdited((j) => (obs(j)["text"] = 5))).toBeUndefined();
-    });
-    it("a string line", () => {
-      expect(parseEdited((j) => (obs(j)["line"] = "1"))).toBeUndefined();
-    });
-    it("a string range start", () => {
-      expect(
-        parseEdited((j) => ((obs(j)["range"] as Json)["start"] = "1")),
-      ).toBeUndefined();
-    });
-    it("a problem count that is a string", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["count"] = "2"),
-        ),
-      ).toBeUndefined();
-    });
-    it("a problem extractor id that is a number", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["extractorId"] = 2),
-        ),
-      ).toBeUndefined();
-    });
-    it("a word case entry that is an object", () => {
-      expect(parseEdited((j) => (j["wordCase"] = [{}]))).toBeUndefined();
-    });
-    it("a skip message that is a number", () => {
-      expect(parseDocAnalysis(skipped({ message: 5 }))).toBeUndefined();
-    });
-    it("a skip line that is null", () => {
-      expect(parseDocAnalysis(skipped({ line: null }))).toBeUndefined();
-    });
-  });
-
-  describe("an observation", () => {
-    it("whose dimension is not a check ID", () => {
-      expect(
-        parseEdited((j) => (obs(j)["dimension"] = "Not A Check")),
-      ).toBeUndefined();
-    });
-    it("with an empty value", () => {
-      expect(parseEdited((j) => (obs(j)["value"] = ""))).toBeUndefined();
-    });
-    it("with a value over the limit", () => {
-      expect(
-        parseEdited((j) => (obs(j)["value"] = "a".repeat(201))),
-      ).toBeUndefined();
-    });
-    it("with a value at the limit", () => {
-      expect(
-        parseEdited((j) => (obs(j)["value"] = "a".repeat(200))),
-      ).toBeDefined();
-    });
-    it("with text over the limit", () => {
-      expect(
-        parseEdited((j) => (obs(j)["text"] = "a".repeat(301))),
-      ).toBeUndefined();
-    });
-    it("with text at the limit", () => {
-      expect(
-        parseEdited((j) => (obs(j)["text"] = "a".repeat(300))),
-      ).toBeDefined();
-    });
-    it.each([0, 0x1f, 0x7f])(
-      "with control character %i in the value",
-      (code) => {
-        const value = "a" + String.fromCodePoint(code) + "b";
-        expect(parseEdited((j) => (obs(j)["value"] = value))).toBeUndefined();
-      },
-    );
-    it("with start after end", () => {
-      expect(
-        parseEdited((j) => (obs(j)["range"] = { start: 5, end: 4 })),
-      ).toBeUndefined();
-    });
-    it("with a negative start", () => {
-      expect(
-        parseEdited((j) => (obs(j)["range"] = { start: -1, end: 4 })),
-      ).toBeUndefined();
-    });
-    it("with line 0", () => {
-      expect(parseEdited((j) => (obs(j)["line"] = 0))).toBeUndefined();
-    });
-    it("with a fractional line", () => {
-      expect(parseEdited((j) => (obs(j)["line"] = 1.5))).toBeUndefined();
-    });
-    it("with an unsafe integer line", () => {
-      expect(
-        parseEdited((j) => (obs(j)["line"] = Number.MAX_SAFE_INTEGER + 1)),
-      ).toBeUndefined();
-    });
-    it("with a NaN end", () => {
-      expect(
-        parseEdited((j) => (obs(j)["range"] = { start: 0, end: Number.NaN })),
-      ).toBeUndefined();
-    });
-    it("with an infinite end", () => {
-      expect(
-        parseEdited((j) => (obs(j)["range"] = { start: 0, end: Infinity })),
-      ).toBeUndefined();
-    });
-  });
-
-  describe("a problem", () => {
-    it("with an unknown kind", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["kind"] = "boom"),
-        ),
-      ).toBeUndefined();
-    });
-    it("with count 0", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["count"] = 0),
-        ),
-      ).toBeUndefined();
-    });
-    it("with a negative count", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["count"] = -1),
-        ),
-      ).toBeUndefined();
-    });
-    it("with an extractor id that is not a check ID", () => {
-      expect(
-        parseEdited(
-          (j) => (((j["problems"] as Json[])[0] as Json)["extractorId"] = "X"),
-        ),
-      ).toBeUndefined();
-    });
-    it("repeated for one extractor and kind", () => {
-      const problem = { extractorId: "term.synonym", kind: "threw", count: 1 };
-      expect(
-        parseEdited((j) => (j["problems"] = [problem, { ...problem }])),
-      ).toBeUndefined();
-    });
-  });
-
-  describe("a title heading", () => {
-    function heading(j: Json, value: Json): void {
-      j["titleHeadings"] = [value];
+    for (const value of [undefined, ...NOT_OBJECTS, [analysed()], new Fake()]) {
+      expect(parseDocAnalysis(value)).toBeUndefined();
     }
-    it("with an index out of range", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 4, keys: ["a"] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with a negative index", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: -1, keys: ["a"] });
-        }),
-      ).toBeUndefined();
-    });
-    it("pointing at a non-heading observation", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 0, keys: ["a"] });
-        }),
-      ).toBeUndefined();
-    });
-    it("pointing at a sentence-case heading", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 3, keys: ["a"] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with indexes that repeat", () => {
-      expect(
-        parseEdited(
-          (j) =>
-            (j["titleHeadings"] = [
-              { observation: 1, keys: ["a"] },
-              { observation: 1, keys: ["a"] },
-            ]),
-        ),
-      ).toBeUndefined();
-    });
-    it("with indexes that decrease", () => {
-      expect(
-        parseEdited(
-          (j) =>
-            (j["titleHeadings"] = [
-              { observation: 2, keys: ["a"] },
-              { observation: 1, keys: ["a"] },
-            ]),
-        ),
-      ).toBeUndefined();
-    });
-    it("with unsorted keys", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys: ["b", "a"] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with repeated keys", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys: ["a", "a"] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with no keys", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys: [] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with too many keys", () => {
-      const keys = Array.from(
-        { length: 51 },
-        (_, i) => "k" + String(i).padStart(3, "0"),
-      );
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys });
-        }),
-      ).toBeUndefined();
-    });
-    it("with an over-long key", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys: ["a".repeat(101)] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with an empty key", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys: [""] });
-        }),
-      ).toBeUndefined();
-    });
-    it("with a non-string key", () => {
-      expect(
-        parseEdited((j) => {
-          heading(j, { observation: 1, keys: [1] });
-        }),
-      ).toBeUndefined();
-    });
   });
 
-  describe("word case", () => {
-    it("with unsorted keys", () => {
-      expect(
-        parseEdited(
-          (j) =>
-            (j["wordCase"] = [
-              ["b", 1, 1],
-              ["a", 1, 1],
-            ]),
-        ),
-      ).toBeUndefined();
-    });
-    it("with a repeated key", () => {
-      expect(
-        parseEdited(
-          (j) =>
-            (j["wordCase"] = [
-              ["a", 1, 1],
-              ["a", 1, 1],
-            ]),
-        ),
-      ).toBeUndefined();
-    });
-    it("with an empty key", () => {
-      expect(
-        parseEdited((j) => (j["wordCase"] = [["", 1, 1]])),
-      ).toBeUndefined();
-    });
-    it("with an over-long key", () => {
-      expect(
-        parseEdited((j) => (j["wordCase"] = [["a".repeat(101), 1, 1]])),
-      ).toBeUndefined();
-    });
-    it("with a negative count", () => {
-      expect(
-        parseEdited((j) => (j["wordCase"] = [["a", -1, 1]])),
-      ).toBeUndefined();
-    });
-    it("with a fractional count", () => {
-      expect(
-        parseEdited((j) => (j["wordCase"] = [["a", 1, 0.5]])),
-      ).toBeUndefined();
-    });
-    it("with two items in an entry", () => {
-      expect(parseEdited((j) => (j["wordCase"] = [["a", 1]]))).toBeUndefined();
-    });
+  it("a missing or wrong field of an analysed doc", () => {
+    const wrong = {
+      kind: ["other", "constructor", 1, null],
+      syntax: ["rst", 1, null],
+      frontmatter: [undefined, ...NOT_OBJECTS],
+      "frontmatter.format": ["json", 1, null],
+      "frontmatter.fields": NOT_LISTS,
+      "frontmatter.fields.0": [null, "ab", ["a"], ["a", "b", "c"]],
+      "frontmatter.fields.0.0": [1, null, "k".repeat(1_001)],
+      "frontmatter.fields.0.1": [1, null, "v".repeat(1_001)],
+      observations: NOT_LISTS,
+      problems: NOT_LISTS,
+      templates: NOT_LISTS,
+      titleHeadings: NOT_LISTS,
+      wordCase: NOT_LISTS,
+      wordForms: NOT_LISTS,
+    };
+    const optional = ["frontmatter", "frontmatter.fields.0"];
+    expect(
+      acceptedBreaks(parseDocAnalysis, good(), wrong, optional),
+    ).toStrictEqual([]);
+  });
+
+  it("a missing or wrong field of an observation", () => {
+    const wrong = {
+      "observations.0": NOT_OBJECTS,
+      "observations.0.dimension": ["Not A Check", "", 5, null],
+      "observations.0.value": [
+        "",
+        "a".repeat(201),
+        "a\u0000b",
+        "a\u001fb",
+        "a\u007fb",
+        5,
+        null,
+      ],
+      "observations.0.text": ["a".repeat(301), 5, null],
+      "observations.0.line": [0, ...COUNTS],
+      "observations.0.range": [null, 5, [1, 2]],
+      // The good range is from 10 to 16.
+      "observations.0.range.start": [17, ...COUNTS],
+      "observations.0.range.end": [9, ...COUNTS],
+      // A title heading points at this one, so it has to stay a heading.
+      "observations.1.dimension": ["term.sign-in"],
+      // Every item is checked, not only the first.
+      "observations.3.line": [0],
+    };
+    const optional = ["observations.0"];
+    expect(
+      acceptedBreaks(parseDocAnalysis, good(), wrong, optional),
+    ).toStrictEqual([]);
+  });
+
+  it("a missing or wrong field of a problem or a title heading", () => {
+    const manyKeys = Array.from(
+      { length: 51 },
+      (_, i) => "k" + String(i).padStart(3, "0"),
+    );
+    const wrong = {
+      "problems.0": NOT_OBJECTS,
+      "problems.0.extractorId": ["X", "", 2, null],
+      "problems.0.kind": ["boom", "constructor", 1, null],
+      "problems.0.count": [0, ...COUNTS],
+      "problems.1.count": [0],
+      "titleHeadings.0": NOT_OBJECTS,
+      // 0 is no heading, 3 is in sentence case and 4 is past the end.
+      "titleHeadings.0.observation": [0, 3, 4, ...COUNTS],
+      "titleHeadings.0.keys": [
+        [],
+        ["b", "a"],
+        ["a", "a"],
+        manyKeys,
+        ...NOT_LISTS,
+      ],
+      "titleHeadings.0.keys.0": ["", "a".repeat(101), 1, null],
+      "titleHeadings.0.keys.1": ["s".repeat(101)],
+    };
+    const optional = [
+      "problems.0",
+      "titleHeadings.0",
+      "titleHeadings.0.keys.0",
+      "titleHeadings.0.keys.1",
+    ];
+    expect(
+      acceptedBreaks(parseDocAnalysis, good(), wrong, optional),
+    ).toStrictEqual([]);
+  });
+
+  it("a missing or wrong part of a word case or word form entry", () => {
+    const wrong = {
+      "wordCase.0": [{}, "a", null, ["a", 1], ["a", 1, 1, 1]],
+      "wordCase.0.0": ["", "a".repeat(101), 1, null],
+      "wordCase.0.1": COUNTS,
+      "wordCase.0.2": COUNTS,
+      "wordForms.0": [
+        {},
+        null,
+        ["docker", "Docker", 3, 0],
+        ["docker", "Docker", 3, 0, 0, 1],
+      ],
+      "wordForms.0.0": ["", "dock", 1, null],
+      "wordForms.0.1": ["", "Podman", "Docker\n", 5, null],
+      "wordForms.0.2": [0, ...COUNTS],
+      "wordForms.0.3": COUNTS,
+      "wordForms.0.4": COUNTS,
+    };
+    const optional = ["wordCase.0", "wordForms.0"];
+    expect(
+      acceptedBreaks(parseDocAnalysis, good(), wrong, optional),
+    ).toStrictEqual([]);
+  });
+
+  it("an extra key in any object", () => {
+    for (const path of [
+      "observations.0",
+      "observations.0.range",
+      "titleHeadings.0",
+      "frontmatter",
+      "problems.0",
+    ]) {
+      const result = parseEdited((j) => (at(j, path)["extra"] = 1));
+      expect(result, path).toBeUndefined();
+    }
+    expect(parseEdited((j) => (j["extra"] = 1))).toBeUndefined();
+    // A key of the other kind of doc.
+    expect(parseEdited((j) => (j["message"] = "x"))).toBeUndefined();
+    expect(parseDocAnalysis(skipped({ extra: 1 }))).toBeUndefined();
+    expect(parseDocAnalysis(skipped({ observations: [] }))).toBeUndefined();
+  });
+
+  it("frontmatter keys or problems that repeat", () => {
+    const fields = [
+      ["a", "1"],
+      ["b", "1"],
+      ["a", "2"],
+    ];
+    expect(
+      parseEdited((j) => (at(j, "frontmatter")["fields"] = fields)),
+    ).toBeUndefined();
+    const problem = { extractorId: "term.synonym", kind: "threw", count: 1 };
+    expect(
+      parseEdited((j) => (j["problems"] = [problem, { ...problem }])),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["that repeat", 1, 1],
+    ["that decrease", 2, 1],
+  ])("title heading indexes %s", (_name, first, second) => {
+    const headings = [first, second].map((observation) => ({
+      observation,
+      keys: ["a"],
+    }));
+    expect(parseEdited((j) => (j["titleHeadings"] = headings))).toBeUndefined();
+  });
+
+  it("word case keys that are unsorted or repeat", () => {
+    for (const keys of [
+      ["b", "a"],
+      ["a", "a"],
+    ]) {
+      const entries = keys.map((key) => [key, 1, 1]);
+      expect(parseEdited((j) => (j["wordCase"] = entries))).toBeUndefined();
+    }
   });
 
   describe("word forms", () => {
-    const withForms = (j: Json, forms: unknown): void => {
-      j["wordForms"] = forms;
-    };
-    const refused = (forms: unknown): void => {
-      expect(
-        parseEdited((j) => {
-          withForms(j, forms);
-        }),
-      ).toBeUndefined();
-    };
+    const withForms = (forms: unknown): DocAnalysis | undefined =>
+      parseEdited((j) => (j["wordForms"] = forms));
+
     it("accepts valid forms, marked and capitalised", () => {
       expect(
-        parseEdited((j) => {
-          withForms(j, [
-            ["docker", "Docker", 3, 0, 0],
-            ["gitlab", "GitLab", 4, 5, 9],
-            ["self-managed", "Self-Managed", 3, 0, 0],
-            ["ssh", "SSH", 2, 2, 0],
-          ]);
-        }),
+        withForms([
+          ["docker", "Docker", 3, 0, 0],
+          ["gitlab", "GitLab", 4, 5, 9],
+          ["self-managed", "Self-Managed", 3, 0, 0],
+          ["ssh", "SSH", 2, 2, 0],
+        ]),
       ).toBeDefined();
     });
-    it("with a missing field", () => {
-      expect(
-        parseEdited((j) => {
-          delete j["wordForms"];
-        }),
-      ).toBeUndefined();
-    });
-    it("with a form of the wrong type", () => {
-      refused([["docker", 5, 3, 0, 0]]);
-    });
-    it("with a form that is too long", () => {
-      const long = "D" + "o".repeat(100);
-      refused([[long.toLowerCase(), long, 3, 0, 0]]);
-    });
-    it("with an empty form or key", () => {
-      refused([["docker", "", 3, 0, 0]]);
-      refused([["", "", 3, 0, 0]]);
-    });
-    it("with a form that does not match its key", () => {
-      refused([["docker", "Podman", 3, 0, 0]]);
-    });
-    it("with a zero, fractional or negative count", () => {
-      for (const count of [0, 0.5, -1, "1"]) {
-        refused([["docker", "Docker", count, 0, 0]]);
-      }
-    });
-    it("with a bad marked count", () => {
-      for (const marked of [-1, 0.5, "1", null]) {
-        refused([["docker", "Docker", 3, marked, 0]]);
-      }
-    });
-    it("with a marked form used more often than the marked count", () => {
-      refused([["gitlab", "GitLab", 4, 3, 0]]);
-    });
-    it("with a bad lower-case count", () => {
-      for (const lower of [-1, 0.5, "1", null]) {
-        refused([["gitlab", "GitLab", 4, 4, lower]]);
-      }
-    });
-    it("with unsorted or repeated keys", () => {
-      refused([
-        ["gitlab", "GitLab", 4, 4, 0],
-        ["docker", "Docker", 3, 0, 0],
-      ]);
-      refused([
-        ["docker", "Docker", 3, 0, 0],
-        ["docker", "Docker", 3, 0, 0],
-      ]);
-    });
-    it("with a control character in the form", () => {
-      refused([["docker", "Docker\n", 3, 0, 0]]);
-      // The key matches the form, so only the control character check refuses it.
-      refused([["docker\n", "Docker\n", 3, 0, 0]]);
-    });
-    it("with a bad entry shape", () => {
-      refused([["docker", "Docker", 3, 0]]);
-      refused([["docker", "Docker", 3, 0, 0, 1]]);
-      refused([{}]);
-      refused({});
+
+    const long = "D" + "o".repeat(100);
+    it.each([
+      ["that is too long", [[long.toLowerCase(), long, 3, 0, 0]]],
+      ["that is empty, as is its key", [["", "", 3, 0, 0]]],
+      // The key matches the form, so only the control character refuses it.
+      ["with a control character", [["docker\n", "Docker\n", 3, 0, 0]]],
+      ["marked less often than used", [["gitlab", "GitLab", 4, 3, 0]]],
+      [
+        "out of order",
+        [
+          ["gitlab", "GitLab", 4, 4, 0],
+          ["docker", "Docker", 3, 0, 0],
+        ],
+      ],
+      [
+        "that repeats",
+        [
+          ["docker", "Docker", 3, 0, 0],
+          ["docker", "Docker", 3, 0, 0],
+        ],
+      ],
+    ])("a form %s", (_name, forms) => {
+      expect(withForms(forms)).toBeUndefined();
     });
   });
 
-  describe("a skipped doc", () => {
-    it("with the time-limit reason", () => {
-      expect(
-        parseDocAnalysis(skipped({ reason: "time-limit" })),
-      ).toBeUndefined();
-    });
-    it("with an unknown reason", () => {
-      expect(parseDocAnalysis(skipped({ reason: "sad" }))).toBeUndefined();
-    });
-    it("with a message over 500 characters", () => {
-      expect(
-        parseDocAnalysis(skipped({ message: "m".repeat(501) })),
-      ).toBeUndefined();
-    });
-    it("with a message of 500 characters", () => {
-      expect(
-        parseDocAnalysis(skipped({ message: "m".repeat(500) })),
-      ).toBeDefined();
-    });
-    it("with line 0", () => {
-      expect(parseDocAnalysis(skipped({ line: 0 }))).toBeUndefined();
-    });
-    it("with a fractional column", () => {
-      expect(parseDocAnalysis(skipped({ column: 1.5 }))).toBeUndefined();
-    });
+  it("a missing or wrong field of a skipped doc", () => {
+    const good = skipped({ message: "x", line: 3, column: 9 });
+    const wrong = {
+      kind: ["other", 1, null],
+      syntax: ["rst", 1, null],
+      reason: ["time-limit", "sad", "constructor", 1, null],
+      message: ["m".repeat(501), 5, null],
+      line: [0, ...COUNTS],
+      column: [0, ...COUNTS],
+    };
+    const optional = ["message", "line", "column"];
+    expect(
+      acceptedBreaks(parseDocAnalysis, good, wrong, optional),
+    ).toStrictEqual([]);
   });
 });

@@ -27,18 +27,34 @@ function groups(...entries: unknown[]): VariantsCheckResult {
   return runWith({ groups: entries });
 }
 
-function onlyError(result: VariantsCheckResult): {
-  key: string;
-  line: number | undefined;
-  message: string;
-} {
-  expect(result.warnings).toEqual([]);
-  expect(result.errors).toHaveLength(1);
-  const [issue] = result.errors;
-  if (issue === undefined) {
-    throw new Error("no issue");
+/** The path lineOf is asked about for a key: "a.b[2]" is "a.b.1". */
+function pathOf(key: string): string {
+  return key.replace(/\[(\d+)\]/g, (_, n) => `.${String(Number(n) - 1)}`);
+}
+
+/** Expects `extra` to give this one error, with its line, and to add nothing. */
+function refused(
+  extra: Record<string, unknown>,
+  key: string,
+  message: string,
+): void {
+  const result = run({ version: 1, ...extra }, { [pathOf(key)]: 7 });
+  expect(
+    { errors: result.errors, warnings: result.warnings },
+    JSON.stringify(extra),
+  ).toEqual({ errors: [{ key, line: 7, message }], warnings: [] });
+  expect(result.variants, JSON.stringify(extra)).toEqual(EMPTY_TEAM_VARIANTS);
+}
+
+/** As `refused` for each group entry. `key` and `message` start at "groups[1]". */
+function refusedGroups(
+  entries: readonly unknown[],
+  key: string,
+  message: string,
+): void {
+  for (const entry of entries) {
+    refused({ groups: [entry] }, `groups[1]${key}`, `groups[1]${message}`);
   }
-  return issue;
 }
 
 const SIGN_IN = {
@@ -46,6 +62,12 @@ const SIGN_IN = {
   kind: "synonym",
   variants: ["log in", "sign in"],
 };
+const AB = { id: "a", kind: "synonym", variants: ["a", "b"] };
+const FORM = { id: "a", kind: "verb-noun", noun: "login", verb: "log in" };
+const words = (count: number) =>
+  Array.from({ length: count }, (_, i) => `word${String(i)}`);
+const WORD = ` ${WORD_TEXT}`;
+const NEEDS_KIND = ' needs a kind: "synonym" or "verb-noun".';
 
 describe("the example file", () => {
   it("gives the expected team variants", () => {
@@ -95,7 +117,12 @@ describe("the example file", () => {
     });
     expect(Object.isFrozen(result.variants)).toBe(true);
     expect(Object.isFrozen(result.variants.groups)).toBe(true);
-    expect(Object.isFrozen(result.variants.groups[0])).toBe(true);
+    const [group] = result.variants.groups;
+    expect(Object.isFrozen(group)).toBe(true);
+    expect(group?.kind === "synonym" && Object.isFrozen(group.variants)).toBe(
+      true,
+    );
+    expect(Object.isFrozen(result.variants.rejected[0]?.variants)).toBe(true);
   });
 });
 
@@ -108,18 +135,14 @@ describe("top level and version", () => {
     expect(result.fileVersion).toBeUndefined();
   });
 
-  it("a map without a version warns", () => {
+  it("reads version 1, and warns for a map without a version", () => {
+    expect(run({ version: 1 }).warnings).toEqual([]);
+    expect(run({ version: 1 }).fileVersion).toBe(1);
     const result = run({ groups: [] });
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([
       { key: "version", line: undefined, message: VERSION_WARNING },
     ]);
-  });
-
-  it("version 1 is clean", () => {
-    const result = run({ version: 1 });
-    expect(result.warnings).toEqual([]);
-    expect(result.fileVersion).toBe(1);
   });
 
   it("a newer version is reported through fileVersion", () => {
@@ -128,86 +151,236 @@ describe("top level and version", () => {
     expect(result.variants.groups).toHaveLength(1);
   });
 
-  it.each([["1"], [0], [1.5], [true]])("version %j is an error", (version) => {
-    const issue = onlyError(run({ version }));
-    expect(issue.key).toBe("version");
-    expect(checkVariants({ version }).fileVersion).toBeUndefined();
+  it("refuses a version that is not a whole number, 1 or more", () => {
+    for (const version of ["1", 0, 1.5, true]) {
+      const result = run({ version }, { version: 1 });
+      expect(result.fileVersion).toBeUndefined();
+      expect(result.errors).toEqual([
+        {
+          key: "version",
+          line: 1,
+          message: "version must be a whole number, 1 or more.",
+        },
+      ]);
+    }
   });
 
-  it.each([[[1, 2]], ["text"], [5]])("top level %j is one error", (value) => {
-    const result = checkVariants(value);
-    expect(result.errors).toHaveLength(1);
-    expect(result.variants).toBe(EMPTY_TEAM_VARIANTS);
+  it("refuses a top level that is not a list of settings", () => {
+    for (const value of [[1, 2], "text", 5, undefined]) {
+      const result = checkVariants(value);
+      expect(result.errors).toEqual([
+        {
+          key: "",
+          line: undefined,
+          message:
+            "The file must be a list of settings, one `key: value` per line.",
+        },
+      ]);
+      expect(result.variants).toBe(EMPTY_TEAM_VARIANTS);
+    }
   });
 
-  it("an unknown top-level key warns with a hint", () => {
-    const result = runWith({ group: [] });
-    expect(result.warnings).toEqual([
-      {
-        key: "group",
-        line: undefined,
-        message: 'Unknown key "group" is ignored. Did you mean "groups"?',
-      },
-    ]);
-  });
-
-  it("groups must be a list", () => {
-    expect(onlyError(runWith({ groups: "x" })).key).toBe("groups");
-    expect(onlyError(runWith({ rejected: {} })).key).toBe("rejected");
+  it("refuses groups or rejected that is not a list", () => {
+    for (const name of ["groups", "rejected"]) {
+      for (const value of ["x", {}]) {
+        refused(
+          { [name]: value },
+          name,
+          `${name} must be a list of word groups.`,
+        );
+      }
+    }
   });
 });
 
 describe("groups", () => {
-  it("reads a synonym group and trims words", () => {
-    const result = groups({
-      id: "a1",
-      kind: "synonym",
-      variants: ["  log in ", "sign in"],
-    });
-    expect(result.errors).toEqual([]);
-    expect(result.variants.groups[0]).toEqual({
-      id: "a1",
-      kind: "synonym",
+  it("accepts groups at the limits, and trims words", () => {
+    for (const variants of [
+      ["a", "b"],
+      words(20),
+      // The spaces around a word are not counted.
+      [` ${"a".repeat(100)} `, "b"],
+      // Next to the forbidden characters.
+      ["a\u00a0b", "a\u00a1b", "café"],
+    ]) {
+      expect(groups({ ...AB, variants }).errors).toEqual([]);
+    }
+    expect(groups({ ...AB, id: "a".repeat(64) }).errors).toEqual([]);
+    const spaced = groups({ ...AB, variants: ["  log in ", "sign in"] });
+    expect(spaced.variants.groups[0]).toEqual({
+      ...AB,
       variants: ["log in", "sign in"],
       source: "team",
     });
+    const form = groups({ ...FORM, noun: " login ", verb: " log in " });
+    expect(form.variants.groups[0]).toEqual({ ...FORM, source: "team" });
+    const found = groups({ ...SIGN_IN, source: "discovered" });
+    expect(found.variants.groups[0]).toMatchObject({ source: "discovered" });
   });
 
-  it("an entry that is not a map is an error", () => {
-    const issue = onlyError(groups("text"));
-    expect(issue.key).toBe("groups[1]");
-  });
-
-  it("an id is required", () => {
-    expect(
-      onlyError(groups({ kind: "synonym", variants: ["a", "b"] })).key,
-    ).toBe("groups[1]");
-  });
-
-  it.each([
-    ["Sign-in"],
-    ["sign_in"],
-    ["-a"],
-    ["a-"],
-    ["a--b"],
-    [""],
-    [5],
-    ["a".repeat(65)],
-  ])("id %j is an error", (id) => {
-    const issue = onlyError(
-      groups({ id, kind: "synonym", variants: ["a", "b"] }),
+  it("refuses an entry that is not a map, or has no id", () => {
+    refusedGroups(
+      ["text", null],
+      "",
+      " must be a map with an id, a kind and its words.",
     );
-    expect(issue.key).toBe("groups[1].id");
-    expect(issue.message).toContain("lower-case");
+    refusedGroups(
+      [{ kind: "synonym", variants: ["a", "b"] }, { preferred: "a" }],
+      "",
+      " needs an id.",
+    );
   });
 
-  it("an id of 64 characters is fine", () => {
-    const result = groups({
-      id: "a".repeat(64),
-      kind: "synonym",
-      variants: ["a", "b"],
-    });
-    expect(result.errors).toEqual([]);
+  it("refuses an id that is not lower case with single hyphens", () => {
+    const ids = ["Sign-in", "sign_in", "-a", "a-", "a--b", "", 5];
+    refusedGroups(
+      [
+        ...[...ids, "a".repeat(65)].map((id) => ({ ...AB, id })),
+        { id: "__proto__", preferred: "a" },
+      ],
+      ".id",
+      ".id must be lower-case letters and digits, with single `-` between parts, up to 64 characters.",
+    );
+  });
+
+  it("refuses a bad enabled, kind or source", () => {
+    refusedGroups(
+      [{ ...SIGN_IN, enabled: "no" }],
+      ".enabled",
+      ".enabled must be true or false.",
+    );
+    refusedGroups(
+      [
+        { ...AB, kind: "pair" },
+        { id: "a", enabled: false, kind: "other" },
+      ],
+      ".kind",
+      '.kind must be "synonym" or "verb-noun".',
+    );
+    refusedGroups(
+      [
+        { ...SIGN_IN, source: "team" },
+        { id: "x", preferred: "a", source: "other" },
+      ],
+      ".source",
+      '.source can only be "discovered", or left out.',
+    );
+    refusedGroups(
+      [
+        { id: "a", enabled: true },
+        { id: "x", preferred: null },
+        { id: "x", variants: ["a", "b"], preferred: "c" },
+      ],
+      "",
+      NEEDS_KIND,
+    );
+  });
+
+  it("refuses a missing list or word", () => {
+    refusedGroups(
+      [{ id: "a", kind: "synonym" }],
+      "",
+      " needs a variants list.",
+    );
+    refusedGroups(
+      [{ id: "a", kind: "verb-noun", verb: "log in" }],
+      "",
+      " needs a noun.",
+    );
+    refusedGroups(
+      [{ id: "a", kind: "verb-noun", noun: "login" }],
+      "",
+      " needs a verb.",
+    );
+  });
+
+  it("refuses a setting of the other kind", () => {
+    for (const name of ["noun", "verb"]) {
+      refusedGroups(
+        [{ ...SIGN_IN, [name]: "login" }],
+        `.${name}`,
+        `.${name} is only for the "verb-noun" kind. Use variants instead.`,
+      );
+    }
+    refusedGroups(
+      [{ ...FORM, variants: ["a", "b"] }],
+      ".variants",
+      '.variants is only for the "synonym" kind. Use noun and verb instead.',
+    );
+    refusedGroups(
+      [{ ...FORM, preferred: "login" }],
+      ".preferred",
+      '.preferred is only for the "synonym" kind.',
+    );
+  });
+
+  it("refuses a noun and verb that are the same word", () => {
+    refusedGroups(
+      [
+        { ...FORM, noun: "Login", verb: " login " },
+        { ...FORM, noun: "log  in" },
+        { ...FORM, noun: "log in", enabled: false },
+      ],
+      "",
+      ".noun and groups[1].verb must be different words.",
+    );
+  });
+
+  it("refuses a variants value that is not a list of 2 to 20 words", () => {
+    refusedGroups(
+      [
+        { ...AB, variants: words(21) },
+        { ...AB, variants: ["a"] },
+        { id: "a", enabled: false, variants: ["only"] },
+        { ...AB, variants: ["one"], preferred: "folder" },
+      ],
+      ".variants",
+      ".variants must have from 2 to 20 words.",
+    );
+    refusedGroups(
+      [{ ...AB, variants: "a, b" }],
+      ".variants",
+      ".variants must be a list of words.",
+    );
+  });
+
+  // Each is the second word, so that every word has to be looked at.
+  it("refuses a word that is empty, too long or holds a hidden character", () => {
+    const hidden = [
+      0x00, 0x09, 0x0a, 0x7f, 0x85, 0x9f, 0x200e, 0x200f, 0x202a, 0x202e,
+      0x2066, 0x2069,
+    ].map((code) => `a${String.fromCodePoint(code)}b`);
+    refusedGroups(
+      [5, "", "   ", "a".repeat(101), ...hidden].map((word) => ({
+        ...AB,
+        variants: ["ok", word],
+      })),
+      ".variants[2]",
+      `.variants[2]${WORD}`,
+    );
+    refusedGroups(
+      [{ ...AB, variants: ["", "a"] }],
+      ".variants[1]",
+      `.variants[1]${WORD}`,
+    );
+    refusedGroups([{ ...FORM, noun: "" }], ".noun", `.noun${WORD}`);
+    refusedGroups([{ ...FORM, verb: 5 }], ".verb", `.verb${WORD}`);
+  });
+
+  it("refuses two words that are the same after normalisation", () => {
+    refusedGroups(
+      [{ ...AB, variants: ["Log  In", "log in"] }],
+      ".variants[2]",
+      ".variants[2] repeats another word in the list. Letter case and extra spaces don't count as different.",
+    );
+  });
+
+  it("reports every bad word, and a repeat that is not next to the first", () => {
+    const result = groups({ ...AB, variants: ["b", "c", "", "B"] });
+    expect(result.errors.map((issue) => issue.key)).toEqual([
+      "groups[1].variants[3]",
+      "groups[1].variants[4]",
+    ]);
   });
 
   it("a duplicate id is an error naming both lines, and the duplicate is left out", () => {
@@ -230,122 +403,60 @@ describe("groups", () => {
     });
   });
 
-  it("a duplicate id is an error even when the first is switched off", () => {
-    const result = groups(
-      { id: "a", enabled: false },
-      { id: "a", enabled: false },
-    );
-    expect(result.errors).toHaveLength(1);
-    expect(result.variants.disabled).toEqual(["a"]);
-  });
-
-  it("enabled: false with only an id switches the group off", () => {
-    const result = groups({ id: "login-form", enabled: false });
-    expect(result.errors).toEqual([]);
-    expect(result.variants.disabled).toEqual(["login-form"]);
-    expect(result.variants.groups).toEqual([]);
-  });
-
-  it("enabled: true needs a kind", () => {
-    const issue = onlyError(groups({ id: "a", enabled: true }));
-    expect(issue.message).toContain("needs a kind");
-  });
-
-  it("enabled must be a boolean", () => {
-    const issue = onlyError(groups({ ...SIGN_IN, enabled: "no" }));
-    expect(issue.key).toBe("groups[1].enabled");
-    expect(issue.message).toBe("groups[1].enabled must be true or false.");
-  });
-
-  it("enabled: false with a bad kind still errors and leaves the entry out", () => {
-    const result = groups({ id: "a", enabled: false, kind: "other" });
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]?.key).toBe("groups[1].kind");
-    expect(result.variants.disabled).toEqual([]);
-  });
-
-  it("enabled: false with a bad word still errors", () => {
-    const result = groups({ id: "a", enabled: false, variants: ["only"] });
-    expect(result.errors).toHaveLength(1);
-  });
-
-  it("enabled: false keeps valid extra fields without adding a group", () => {
-    const result = groups({ ...SIGN_IN, enabled: false });
-    expect(result.errors).toEqual([]);
-    expect(result.variants.groups).toEqual([]);
-    expect(result.variants.disabled).toEqual(["sign-in"]);
-  });
-
-  it("kind must be synonym or verb-noun", () => {
-    const issue = onlyError(
-      groups({ id: "a", kind: "pair", variants: ["a", "b"] }),
-    );
-    expect(issue.key).toBe("groups[1].kind");
-  });
-
-  it("a synonym needs variants", () => {
-    const issue = onlyError(groups({ id: "a", kind: "synonym" }));
-    expect(issue.message).toBe("groups[1] needs a variants list.");
-  });
-
-  it("a synonym with a noun is an error", () => {
-    const issue = onlyError(groups({ ...SIGN_IN, noun: "login" }));
-    expect(issue.key).toBe("groups[1].noun");
-    expect(issue.message).toContain("only for the");
-  });
-
-  it("a synonym with a verb is an error", () => {
-    const issue = onlyError(groups({ ...SIGN_IN, verb: "log in" }));
-    expect(issue.key).toBe("groups[1].verb");
-  });
-
-  it("a verb-noun group needs noun and verb", () => {
-    const missingNoun = onlyError(
-      groups({ id: "a", kind: "verb-noun", verb: "log in" }),
-    );
-    expect(missingNoun.message).toBe("groups[1] needs a noun.");
-    const missingVerb = onlyError(
-      groups({ id: "a", kind: "verb-noun", noun: "login" }),
-    );
-    expect(missingVerb.message).toBe("groups[1] needs a verb.");
-  });
-
-  it("a verb-noun group with variants is an error", () => {
-    const issue = onlyError(
-      groups({
-        id: "a",
-        kind: "verb-noun",
-        noun: "login",
-        verb: "log in",
-        variants: ["a", "b"],
-      }),
-    );
-    expect(issue.key).toBe("groups[1].variants");
-  });
-
-  it("noun and verb must differ after normalisation", () => {
-    const issue = onlyError(
-      groups({ id: "a", kind: "verb-noun", noun: "Login", verb: " login " }),
-    );
-    expect(issue.message).toBe(
-      "groups[1].noun and groups[1].verb must be different words.",
+  it("refuses an id used twice, whatever the two entries do", () => {
+    const off = { id: "a", enabled: false };
+    const short = { id: "a", preferred: "a" };
+    for (const entries of [
+      [off, off],
+      [AB, short],
+      [short, AB],
+    ]) {
+      const result = groups(...entries);
+      expect(result.errors).toEqual([
+        {
+          key: "groups[2].id",
+          line: undefined,
+          message:
+            "groups[2].id is already used by groups[1]. Each id can be used once.",
+        },
+      ]);
+    }
+    expect(groups(off, off).variants.disabled).toEqual(["a"]);
+    // A third use still names the first.
+    expect(groups(AB, AB, AB).errors[1]?.message).toBe(
+      "groups[3].id is already used by groups[1]. Each id can be used once.",
     );
   });
 
-  it("source: discovered is kept; anything else is an error", () => {
-    const ok = groups({ ...SIGN_IN, source: "discovered" });
-    expect(ok.variants.groups[0]).toMatchObject({ source: "discovered" });
-    const issue = onlyError(groups({ ...SIGN_IN, source: "team" }));
-    expect(issue.key).toBe("groups[1].source");
+  it("switches a group off with enabled: false, without adding a group", () => {
+    for (const entry of [
+      { id: "x", enabled: false },
+      { id: "x", enabled: false, kind: "synonym" },
+      { ...SIGN_IN, id: "x", enabled: false },
+      { id: "x", enabled: false, preferred: "a" },
+      { ...SIGN_IN, id: "x", enabled: false, preferred: "SIGN IN" },
+      { id: "x", enabled: false, kind: "verb-noun", preferred: "a" },
+    ]) {
+      const result = groups(entry);
+      expect(result.errors).toEqual([]);
+      expect(result.variants).toEqual({
+        ...EMPTY_TEAM_VARIANTS,
+        disabled: ["x"],
+      });
+    }
   });
 
   it("bad entries are left out and good ones kept", () => {
-    const result = groups({ id: "BAD" }, SIGN_IN);
+    const result = runWith({
+      groups: [{ id: "BAD" }, SIGN_IN],
+      rejected: [{ variants: ["open", "close"] }],
+    });
     expect(result.errors.length).toBeGreaterThan(0);
     expect(result.variants.groups).toHaveLength(1);
+    expect(result.variants.rejected).toHaveLength(1);
   });
 
-  it("an unknown group key warns with a hint", () => {
+  it("an unknown group or top-level key warns with a hint", () => {
     const result = groups({ id: "a", kind: "synonym", varients: ["a", "b"] });
     expect(result.warnings).toEqual([
       {
@@ -355,95 +466,26 @@ describe("groups", () => {
       },
     ]);
     expect(result.errors).toHaveLength(1);
+    expect(runWith({ group: [] }).warnings).toEqual([
+      {
+        key: "group",
+        line: undefined,
+        message: 'Unknown key "group" is ignored. Did you mean "groups"?',
+      },
+    ]);
   });
 
-  it("more than 1000 groups is one error and keeps none", () => {
+  it("takes 1000 groups, and none of 1001", () => {
     const many = Array.from({ length: 1001 }, (_, i) => ({
+      ...AB,
       id: `g${String(i)}`,
-      kind: "synonym",
-      variants: ["a", "b"],
     }));
-    const result = groups(...many);
-    expect(result.errors).toHaveLength(1);
-    expect(result.variants.groups).toEqual([]);
+    refused(
+      { groups: many },
+      "groups",
+      "groups must have from 0 to 1000 entries.",
+    );
     expect(groups(...many.slice(0, 1000)).errors).toEqual([]);
-  });
-});
-
-describe("words", () => {
-  function synonym(variants: unknown): VariantsCheckResult {
-    return groups({ id: "a", kind: "synonym", variants });
-  }
-
-  it("a list of 2 to 20 words is fine", () => {
-    const twenty = Array.from({ length: 20 }, (_, i) => `word${String(i)}`);
-    expect(synonym(["a", "b"]).errors).toEqual([]);
-    expect(synonym(twenty).errors).toEqual([]);
-  });
-
-  it("21 words or 1 word is an error", () => {
-    const tooMany = Array.from({ length: 21 }, (_, i) => `word${String(i)}`);
-    expect(onlyError(synonym(tooMany)).message).toBe(
-      "groups[1].variants must have from 2 to 20 words.",
-    );
-    expect(onlyError(synonym(["a"])).key).toBe("groups[1].variants");
-  });
-
-  it("variants must be a list", () => {
-    expect(onlyError(synonym("a, b")).message).toBe(
-      "groups[1].variants must be a list of words.",
-    );
-  });
-
-  it("a word that is not a string is an error", () => {
-    const issue = onlyError(synonym(["a", 5]));
-    expect(issue.key).toBe("groups[1].variants[2]");
-    expect(issue.message).toBe(`groups[1].variants[2] ${WORD_TEXT}`);
-  });
-
-  it("a word of 100 characters is fine, 101 is not", () => {
-    expect(synonym(["a".repeat(100), "b"]).errors).toEqual([]);
-    expect(onlyError(synonym(["a".repeat(101), "b"])).key).toBe(
-      "groups[1].variants[1]",
-    );
-  });
-
-  it("a word empty after trimming is an error", () => {
-    expect(onlyError(synonym(["a", "   "])).key).toBe("groups[1].variants[2]");
-    expect(onlyError(synonym(["", "a"])).key).toBe("groups[1].variants[1]");
-  });
-
-  it.each([
-    ["a\u0000b"],
-    ["a\tb"],
-    ["a\nb"],
-    ["a\u007fb"],
-    ["a\u0085b"],
-    ["a\u009fb"],
-    ["a\u200Eb"],
-    ["a\u200Fb"],
-    ["a\u202Ab"],
-    ["a\u202Eb"],
-    ["a\u2066b"],
-    ["a\u2069b"],
-  ])("word %j with a control or bidi character is an error", (word) => {
-    expect(onlyError(synonym([word, "ok"])).key).toBe("groups[1].variants[1]");
-  });
-
-  it("characters next to the forbidden ones are fine", () => {
-    expect(synonym(["a\u00a0b", "a\u00a1b", "café"]).errors).toEqual([]);
-  });
-
-  it("two words the same after normalisation are an error", () => {
-    const issue = onlyError(synonym(["Log  In", "log in"]));
-    expect(issue.key).toBe("groups[1].variants[2]");
-  });
-
-  it("noun and verb are checked as words", () => {
-    const issue = onlyError(
-      groups({ id: "a", kind: "verb-noun", noun: "", verb: "log in" }),
-    );
-    expect(issue.key).toBe("groups[1].noun");
   });
 });
 
@@ -477,37 +519,66 @@ describe("rejected", () => {
     ]);
   });
 
-  it("an entry needs a variants list of 2 to 20 words", () => {
-    expect(onlyError(runWith({ rejected: [{}] })).message).toBe(
-      "rejected[1] needs a variants list.",
-    );
-    expect(onlyError(runWith({ rejected: [{ variants: ["a"] }] })).key).toBe(
-      "rejected[1].variants",
-    );
-    expect(onlyError(runWith({ rejected: ["x"] })).key).toBe("rejected[1]");
-  });
-
   it("an unknown key warns with a hint", () => {
     const result = runWith({
       rejected: [{ varients: ["a", "b"], variants: ["c", "d"] }],
     });
     expect(result.errors).toEqual([]);
-    expect(result.warnings[0]?.message).toBe(
-      'Unknown key "varients" is ignored. Did you mean "variants"?',
-    );
+    expect(result.warnings).toEqual([
+      {
+        key: "rejected[1].varients",
+        line: undefined,
+        message: 'Unknown key "varients" is ignored. Did you mean "variants"?',
+      },
+    ]);
   });
 
-  it("21 words is an error and 1001 entries is one error", () => {
-    const tooMany = Array.from({ length: 21 }, (_, i) => `w${String(i)}`);
-    expect(onlyError(runWith({ rejected: [{ variants: tooMany }] })).key).toBe(
-      "rejected[1].variants",
+  it("refuses a bad entry", () => {
+    for (const entry of ["x", null]) {
+      refused(
+        { rejected: [entry] },
+        "rejected[1]",
+        "rejected[1] must be a map with a variants list.",
+      );
+    }
+    refused(
+      { rejected: [{}] },
+      "rejected[1]",
+      "rejected[1] needs a variants list.",
     );
+    for (const variants of [["a"], words(21)]) {
+      refused(
+        { rejected: [{ variants }] },
+        "rejected[1].variants",
+        "rejected[1].variants must have from 2 to 20 words.",
+      );
+    }
+  });
+
+  it("goes on after a bad entry, and finds a repeat further on", () => {
+    const open = { variants: ["open", "close"] };
+    const other = { variants: ["a", "b"] };
+    const result = runWith({
+      rejected: ["x", { variants: ["a"] }, open, other, open],
+    });
+    expect(result.errors.map((issue) => issue.key)).toEqual([
+      "rejected[1]",
+      "rejected[2].variants",
+    ]);
+    expect(result.warnings.map((issue) => issue.key)).toEqual(["rejected[5]"]);
+    expect(result.variants.rejected).toEqual([open, other]);
+  });
+
+  it("takes 1000 entries, and none of 1001", () => {
     const entries = Array.from({ length: 1001 }, (_, i) => ({
       variants: [`a${String(i)}`, "b"],
     }));
-    const result = runWith({ rejected: entries });
-    expect(result.errors).toHaveLength(1);
-    expect(result.variants.rejected).toEqual([]);
+    refused(
+      { rejected: entries },
+      "rejected",
+      "rejected must have from 0 to 1000 entries.",
+    );
+    expect(runWith({ rejected: entries.slice(0, 1000) }).errors).toEqual([]);
   });
 });
 
@@ -584,8 +655,6 @@ describe("preferred", () => {
     kind: "synonym",
     variants: ["Work  Space", "project"],
   };
-  const NOT_LISTED =
-    "groups[1].preferred must be one of the words in groups[1].variants.";
 
   it("takes the spelling from the list", () => {
     const result = groups({ ...PROJECT, preferred: "  work space " });
@@ -608,56 +677,37 @@ describe("preferred", () => {
     expect(result.variants.groups[0]).not.toHaveProperty("preferred");
   });
 
-  it("refuses a word that is not in the list, with key and line", () => {
-    const result = run(
-      { version: 1, groups: [{ ...PROJECT, preferred: "folder" }] },
-      { "groups.0.preferred": 7 },
-    );
-    expect(onlyError(result)).toEqual({
-      key: "groups[1].preferred",
-      line: 7,
-      message: NOT_LISTED,
-    });
-    expect(result.variants.groups).toEqual([]);
-  });
-
-  it("adds no second error when the list is wrong", () => {
-    const issue = onlyError(
-      groups({ ...PROJECT, variants: ["one"], preferred: "folder" }),
-    );
-    expect(issue.key).toBe("groups[1].variants");
-  });
-
-  it("adds no second error when the kind is missing", () => {
-    const issue = onlyError(
-      groups({ id: "x", variants: ["a", "b"], preferred: "c" }),
-    );
-    expect(issue.message).toBe(
-      'groups[1] needs a kind: "synonym" or "verb-noun".',
+  it("refuses a word that is not in the list", () => {
+    refusedGroups(
+      [
+        { ...PROJECT, preferred: "folder" },
+        { ...PROJECT, preferred: "constructor" },
+        { id: "x", enabled: false, variants: ["a", "b"], preferred: "c" },
+      ],
+      ".preferred",
+      ".preferred must be one of the words in groups[1].variants.",
     );
   });
 
-  it("is refused on a verb and noun group, with key and line", () => {
-    const result = run(
-      {
-        version: 1,
-        groups: [
-          {
-            id: "form",
-            kind: "verb-noun",
-            noun: "login",
-            verb: "log in",
-            preferred: "login",
-          },
-        ],
-      },
-      { "groups.0.preferred": 9 },
+  it("refuses a bad word, with or without a list, without repeating it", () => {
+    const bad = [
+      `a${String.fromCodePoint(0x1b)}b`,
+      `a${String.fromCodePoint(0x202e)}b`,
+      "z".repeat(101),
+      5,
+      "   ",
+    ];
+    refusedGroups(
+      [
+        ...bad.flatMap((preferred) => [
+          { id: "x", preferred },
+          { ...PROJECT, preferred },
+        ]),
+        { id: "x", enabled: false, preferred: 3 },
+      ],
+      ".preferred",
+      `.preferred${WORD}`,
     );
-    expect(onlyError(result)).toEqual({
-      key: "groups[1].preferred",
-      line: 9,
-      message: 'groups[1].preferred is only for the "synonym" kind.',
-    });
   });
 
   it("keeps a short form apart from a full group in the same file", () => {
@@ -712,98 +762,9 @@ describe("preferred", () => {
     },
   );
 
-  it("needs a kind when preferred is empty", () => {
-    const issue = onlyError(groups({ id: "x", preferred: null }));
-    expect(issue.message).toBe(
-      'groups[1] needs a kind: "synonym" or "verb-noun".',
-    );
-  });
-
-  it("checks the id of a short form", () => {
-    const issue = onlyError(groups({ preferred: "a" }));
-    expect(issue.message).toBe("groups[1] needs an id.");
-  });
-
-  it("checks the source of a short form", () => {
-    const result = groups({ id: "x", preferred: "a", source: "other" });
-    expect(onlyError(result).key).toBe("groups[1].source");
-    expect(result.variants.seedPreferences).toEqual([]);
-  });
-
-  it.each([
-    [
-      { ...PROJECT, id: "dropdown" },
-      { id: "dropdown", preferred: "a" },
-    ],
-    [
-      { id: "dropdown", preferred: "a" },
-      { ...PROJECT, id: "dropdown" },
-    ],
-  ])("refuses an id used twice", (first, second) => {
-    const issue = onlyError(groups(first, second));
-    expect(issue.key).toBe("groups[2].id");
-    expect(issue.message).toContain("already used by groups[1]");
-  });
-
-  it("only switches the group off when enabled is false", () => {
-    for (const entry of [
-      { id: "x", enabled: false, preferred: "a" },
-      { ...PROJECT, id: "x", enabled: false, preferred: "PROJECT" },
-      { id: "x", enabled: false, kind: "verb-noun", preferred: "a" },
-    ]) {
-      const result = groups(entry);
-      expect(result.errors).toEqual([]);
-      expect(result.variants.disabled).toEqual(["x"]);
-      expect(result.variants.groups).toEqual([]);
-      expect(result.variants.seedPreferences).toEqual([]);
-    }
-  });
-
-  it("still checks the word when enabled is false", () => {
-    expect(
-      onlyError(groups({ id: "x", enabled: false, preferred: 3 })).message,
-    ).toBe(`groups[1].preferred ${WORD_TEXT}`);
-    expect(
-      onlyError(
-        groups({
-          id: "x",
-          enabled: false,
-          variants: ["a", "b"],
-          preferred: "c",
-        }),
-      ).message,
-    ).toBe(NOT_LISTED);
-  });
-
-  it.each([
-    ["a control character", `a${String.fromCodePoint(0x1b)}b`],
-    ["a text-direction character", `a${String.fromCodePoint(0x202e)}b`],
-    ["too many characters", "z".repeat(101)],
-    ["a number", 5],
-    ["only spaces", "   "],
-  ])("refuses %s without repeating it", (_name, preferred) => {
-    for (const entry of [
-      { id: "x", preferred },
-      { ...PROJECT, preferred },
-    ]) {
-      const result = groups(entry);
-      expect(onlyError(result).message).toBe(
-        `groups[1].preferred ${WORD_TEXT}`,
-      );
-      expect(result.variants.seedPreferences).toEqual([]);
-      expect(result.variants.groups).toEqual([]);
-    }
-  });
-
-  it("treats names like __proto__ and constructor as plain text", () => {
-    expect(onlyError(groups({ id: "__proto__", preferred: "a" })).key).toBe(
-      "groups[1].id",
-    );
+  it("takes names like constructor and __proto__ as plain text", () => {
     const result = groups({ id: "constructor", preferred: "__proto__" });
     expect(result.errors).toEqual([]);
     expect(result.variants.seedPreferences[0]?.preferred).toBe("__proto__");
-    expect(
-      onlyError(groups({ ...PROJECT, preferred: "constructor" })).message,
-    ).toBe(NOT_LISTED);
   });
 });
