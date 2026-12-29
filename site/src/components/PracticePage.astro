@@ -1,0 +1,158 @@
+---
+// The practice docs page, one entry for each row. A row's text is `before`, the
+// passage that differs (as drafted, then in the house style) and `after`.
+// Everything given to set:html is written here.
+interface Row {
+  kind: "title" | "heading" | "paragraph" | "step" | "noteBox";
+  step?: number;
+  before?: string;
+  change?: { was: string; now: string };
+  after?: string;
+  note?: { id: string; habit: string; docs: string };
+}
+
+const rows: Row[] = [
+  {
+    kind: "title",
+    change: { was: "Reset An Access Token", now: "Reset an access token" },
+    note: { id: "n1", habit: "Titles use sentence case", docs: "11 of 11 docs" },
+  },
+  {
+    kind: "paragraph",
+    before: "An access token lets a script upload files to a Ruang (a team's shared workspace) in Jendela (your team's file sharing service). Reset it if it leaks.",
+  },
+  {
+    kind: "heading",
+    change: { was: "Before You Begin", now: "Before you begin" },
+    note: { id: "n2", habit: "Headings use sentence case", docs: "12 of 12 docs" },
+  },
+  {
+    kind: "paragraph",
+    before: "Make sure that you can ",
+    change: { was: "login", now: "log in" },
+    after: " to Jendela and that your scripts can be paused.",
+    note: { id: "n3", habit: "“log in”, not “login”", docs: "5 of 5 docs" },
+  },
+  { kind: "heading", before: "Reset the token" },
+  { kind: "step", step: 1, before: "Open your profile menu." },
+  {
+    kind: "step",
+    step: 2,
+    before: "Select ",
+    change: { was: '"Settings"', now: "<strong>Settings</strong>" },
+    after: ".",
+    note: { id: "n4", habit: "Button and menu names are bold", docs: "12 of 12 docs" },
+  },
+  {
+    kind: "step",
+    step: 3,
+    before: "Open ",
+    change: { was: "<strong>Access tokens</strong>", now: "<strong>Access tokens</strong>." },
+    note: { id: "n5", habit: "Steps end with a full stop", docs: "12 of 12 docs" },
+  },
+  { kind: "step", step: 4, before: "Select <strong>Reset</strong> beside the old token." },
+  { kind: "step", step: 5, before: "Copy the new token and store it in your password manager." },
+  {
+    kind: "noteBox",
+    change: {
+      was: "<strong>Note:</strong> Jendela shows the new token only once.",
+      now: "<strong>Note</strong><br>Jendela shows the new token only once.",
+    },
+    note: { id: "n6", habit: "Notes go in a note box", docs: "12 of 12 docs" },
+  },
+  { kind: "heading", before: "Update your scripts" },
+  {
+    kind: "paragraph",
+    before: "Replace the old token in each script. Jendela sends you an ",
+    change: { was: "e-mail", now: "email" },
+    after: " that confirms the change.",
+    note: { id: "n7", habit: "“email”, not “e-mail”", docs: "8 of 8 docs" },
+  },
+  {
+    kind: "paragraph",
+    change: {
+      was: "Ask a Ruang admin for access if you can't see <strong>Access tokens</strong>.",
+      now: "If you can't see <strong>Access tokens</strong>, ask a Ruang admin for access.",
+    },
+    note: { id: "n8", habit: "The condition comes first", docs: "a pattern in 9 docs" },
+  },
+];
+
+// The passage as drafted: a button that shows its note.
+function flag({ change, note }: Row, classes: string): string {
+  return `<span class="${classes}" role="button" tabindex="0" aria-describedby="${note?.id ?? ""}">${change?.was ?? ""}</span>`;
+}
+
+// A row's text, with no space added round the passage that differs.
+function text(row: Row): string {
+  const { before = "", change, after = "" } = row;
+  if (!change) return before + after;
+  return `${before}${flag(row, "was flag")}<span class="now">${change.now}</span>${after}`;
+}
+---
+
+<section class="proof">
+  <div class="wrap">
+    <h2>One new page, eight differences</h2>
+    <p class="say">A page from our practice docs, checked against the 12 pages already published there.</p>
+    <div class="bar">
+      <p>Select an underlined passage to see its note.</p>
+      <fieldset>
+        <legend>Version of the page</legend>
+        <label><input type="radio" name="v" id="draft" checked />Draft</label>
+        <label><input type="radio" name="v" id="house" />House style</label>
+      </fieldset>
+    </div>
+    <div class="sheet">
+      {
+        rows.map((row) => (
+          <div class:list={["row", { gap: row.kind === "heading" }]}>
+            {row.kind === "title" && <div class="t" set:html={text(row)} />}
+            {row.kind === "heading" && <div class="h" set:html={text(row)} />}
+            {row.kind === "paragraph" && <p set:html={text(row)} />}
+            {row.kind === "step" && (
+              <p class="step"><span>{row.step}.</span><span set:html={text(row)} /></p>
+            )}
+            {row.kind === "noteBox" && (
+              <div>
+                <p class="was" set:html={flag(row, "flag")} />
+                <p class="now box" set:html={row.change?.now} />
+              </div>
+            )}
+            {row.note ? (
+              <p class="note" id={row.note.id}><b>{row.note.habit}</b>{" "}{row.note.docs}</p>
+            ) : (
+              <p class="note" aria-hidden="true" />
+            )}
+          </div>
+        ))
+      }
+    </div>
+    <p class="after">Tulis can fix five of these when you ask it to. The title, the heading and the note are yours to change. It never changes a page by itself.</p>
+  </div>
+</section>
+
+<script>
+  const clear = () => {
+    for (const row of document.querySelectorAll(".row.on")) {
+      row.classList.remove("on");
+    }
+  };
+  for (const flag of document.querySelectorAll<HTMLElement>(".flag")) {
+    const row = flag.closest(".row");
+    // Selecting a passage lights its note; selecting it again turns it off.
+    const pick = () => {
+      const was = row?.classList.contains("on") === true;
+      clear();
+      row?.classList.toggle("on", !was);
+    };
+    flag.addEventListener("click", pick);
+    flag.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        pick();
+      }
+    });
+  }
+  document.querySelector("#house")?.addEventListener("change", clear);
+</script>

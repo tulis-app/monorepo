@@ -1,6 +1,6 @@
 # Tulis website
 
-The website at tulis-app.com: a start page, and Tulis Academy at `/academy`. It's built with Astro Starlight from the pages in `../docs/`.
+The website at tulis-app.com: a front page, and Tulis Academy at `/academy`. The front page is a plain Astro page, `src/pages/index.astro`. Tulis Academy is built with Astro Starlight from the pages in `../docs/`.
 
 It needs Node 22.23.4 or later and pnpm 12.23.0. It's a separate project from the rest of the repo, with its own lockfile.
 
@@ -22,6 +22,8 @@ Build it into `dist/`, then look at the result:
 pnpm build
 pnpm preview
 ```
+
+The build ends with a check that stops it if a link inside the site is broken or a page loads anything from another site.
 
 The build also writes `llms.txt`, `llms-full.txt`, and a Markdown copy of each page, for AI tools.
 

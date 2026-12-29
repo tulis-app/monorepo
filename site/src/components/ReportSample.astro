@@ -1,0 +1,63 @@
+---
+// Each row: the convention, the house style, its share and the docs counted.
+const groups = [
+  {
+    name: "Headings",
+    rows: [
+      ["Page title case", "Sentence case", "100%", "11"],
+      ["Lower heading case", "Sentence case", "100%", "12"],
+    ],
+  },
+  {
+    name: "Procedures",
+    rows: [
+      ["Step numbering", "Sequential (1. 2. 3.)", "100%", "12"],
+      ["Step end punctuation", "Period", "100%", "12"],
+    ],
+  },
+  {
+    name: "Notes and warnings",
+    rows: [["Note syntax", "GitHub alert (> [!NOTE])", "100%", "12"]],
+  },
+  { name: "UI labels", rows: [["UI label format", "Bold", "100%", "12"]] },
+  {
+    name: "Wording",
+    rows: [
+      ["Email", "email", "100%", "8"],
+      ["Login (verb)", "log in", "100%", "5"],
+    ],
+  },
+];
+---
+
+<section class="report" id="how">
+  <div class="wrap cols">
+    <div class="text">
+      <h2>Where the notes come from</h2>
+      <p>Nobody wrote these rules down. Tulis counted what the 12 published pages do, and this is part of its report.</p>
+      <p>A habit counts when at least 5 docs share it and it covers 80% of the uses. If your docs don't agree, Tulis says nothing.</p>
+      <p>If your team writes <span class="nb">“e-mail”</span>, the report says <span class="nb">“e-mail”</span>, and so do the flags.</p>
+      <p>You can check pages in VS Code, on the command line, or in pull requests on GitHub.</p>
+    </div>
+    <div class="out" tabindex="0" role="region" aria-label="Part of a house style report">
+      <p>13 conventions from 12 docs.</p>
+      <table>
+        <thead>
+          <tr><td></td><th scope="col">House style</th><th scope="col">Share</th><th scope="col">Docs</th></tr>
+        </thead>
+        <tbody>
+          {
+            groups.map(({ name, rows }) => (
+              <>
+                <tr class="g"><th colspan="4" scope="colgroup">{name}</th></tr>
+                {rows.map(([convention, ...cells]) => (
+                  <tr><th scope="row">{convention}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+                ))}
+              </>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

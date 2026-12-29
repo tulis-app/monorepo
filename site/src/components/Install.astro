@@ -1,0 +1,36 @@
+<section class="get" id="install">
+  <div class="wrap ways">
+    <h2>Install Tulis</h2>
+    <div>
+      <h3>In VS Code</h3>
+      <p>Open the Extensions view, search for <strong>Tulis</strong> by <strong>tulis-app</strong>, and select <strong>Install</strong>.</p>
+    </div>
+    <div>
+      <h3>On the command line</h3>
+      <div class="cmd">
+        <code id="cmd">npm install --global <span class="nb">@tulis-app/cli</span></code>
+        <button id="copy" type="button" aria-live="polite">Copy</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const command = document.querySelector("#cmd");
+  const copy = document.querySelector<HTMLButtonElement>("#copy");
+  if (command && copy) {
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(command.textContent);
+        copy.textContent = "Copied";
+      } catch {
+        // No clipboard access: select the command so it can be copied by hand.
+        getSelection()?.selectAllChildren(command);
+        copy.textContent = "Selected";
+      }
+      setTimeout(() => {
+        copy.textContent = "Copy";
+      }, 2000);
+    });
+  }
+</script>

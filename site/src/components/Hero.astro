@@ -1,0 +1,57 @@
+---
+import dark from "../assets/tulis-dark.svg";
+import light from "../assets/tulis-light.svg";
+---
+
+<header class="hero">
+  <div class="left">
+    <div class="nav">
+      <a class="brand" href="#top"><img class="day" src={light.src} alt="" /><img class="night" src={dark.src} alt="" />Tulis</a>
+      <nav class="links" aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="/academy/">Tulis Academy</a>
+        <a href="https://github.com/tulis-app">GitHub</a>
+      </nav>
+    </div>
+    <div class="pitch" id="top">
+      <h1>Your docs already have a house style</h1>
+      <p>Tulis learns it from the pages your team has published. When you write a new page, it shows what differs, and how your other pages do it.</p>
+      <div class="acts">
+        <a class="btn" href="#install">Install Tulis</a>
+        <a href="/academy/learn/first-run-in-vs-code/">Try the 10-minute lesson</a>
+      </div>
+    </div>
+  </div>
+  <div class="film">
+    <video id="film" muted loop playsinline preload="none" poster="/media/poster.jpg" aria-label="A wooden toy machine takes in the sentence “login to the SAP portal to begin” and turns it into “To begin, log in to the SAP portal.”">
+      <source media="(max-width:699px)" src="/media/how-tulis-reads-small.mp4" type="video/mp4" />
+      <source src="/media/how-tulis-reads.mp4" type="video/mp4" />
+    </video>
+    <button id="play" type="button">Play</button>
+  </div>
+</header>
+
+<script>
+  const film = document.querySelector<HTMLVideoElement>("#film");
+  const play = document.querySelector<HTMLButtonElement>("#play");
+  if (film && play) {
+    const label = () => {
+      play.textContent = film.paused ? "Play" : "Pause";
+    };
+    // A browser may refuse to play; the button then keeps saying Play.
+    const start = () => {
+      film.play().catch(label);
+    };
+    film.addEventListener("play", label);
+    film.addEventListener("pause", label);
+    play.addEventListener("click", () => {
+      if (film.paused) start();
+      else film.pause();
+    });
+    // The video stays still for people who ask for less motion.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (document.readyState === "complete") start();
+      else addEventListener("load", start);
+    }
+  }
+</script>

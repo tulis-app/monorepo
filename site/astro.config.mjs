@@ -39,7 +39,10 @@ export default defineConfig({
         "@fontsource-variable/jetbrains-mono",
         "./src/styles/site.css",
       ],
-      components: { Footer: "./src/components/Footer.astro" },
+      components: {
+        PageFrame: "./src/components/PageFrame.astro",
+        SocialIcons: "./src/components/SocialIcons.astro",
+      },
       routeMiddleware: "./src/components/route-data.ts",
       expressiveCode: {
         // The copy button gives the code exactly as the page writes it.

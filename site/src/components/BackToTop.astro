@@ -1,0 +1,98 @@
+---
+// A button that jumps back to the top, shown after about a screen of scrolling.
+---
+
+<div class="top-marker" aria-hidden="true"></div>
+<button class="back-to-top" type="button" aria-label="Back to top" hidden>
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path d="M12 20V5M5 12l7-7 7 7"></path>
+  </svg>
+</button>
+
+<style>
+  /* While this first screen's worth of the page is in view, no button. */
+  .top-marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 100vh;
+    margin: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .back-to-top {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    /* Above the page, under the header and the phone menu. */
+    z-index: 3;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .back-to-top[hidden] {
+    display: none;
+  }
+
+  .back-to-top:focus-visible {
+    outline: 3px solid var(--redtext);
+    outline-offset: 3px;
+  }
+
+  path {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The body takes focus after the jump; it needs no outline round the page. */
+  :global(body:focus) {
+    outline: none;
+  }
+
+  @media print {
+    .back-to-top {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const marker = document.querySelector(".top-marker");
+  const button = document.querySelector<HTMLButtonElement>(".back-to-top");
+  if (marker && button) {
+    new IntersectionObserver((entries) => {
+      const latest = entries.at(-1);
+      if (latest) button.hidden = latest.isIntersecting;
+    }).observe(marker);
+
+    button.addEventListener("click", () => {
+      scrollTo({ top: 0, behavior: "instant" });
+      // Focus the top of the page, so the next Tab starts from the header.
+      const { body } = document;
+      body.tabIndex = -1;
+      body.focus({ preventScroll: true });
+      body.addEventListener(
+        "blur",
+        () => {
+          body.removeAttribute("tabindex");
+        },
+        { once: true },
+      );
+    });
+  }
+</script>

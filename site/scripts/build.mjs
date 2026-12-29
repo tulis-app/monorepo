@@ -34,3 +34,10 @@ const astro = new URL(
   import.meta.resolve("astro/package.json"),
 );
 run([fileURLToPath(astro), command]);
+
+// A broken link or anything loaded from another site stops the build.
+if (command === "build") {
+  run([
+    fileURLToPath(new URL("../../scripts/site/check-main.ts", import.meta.url)),
+  ]);
+}
