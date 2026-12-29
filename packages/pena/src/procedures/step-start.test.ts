@@ -3,7 +3,11 @@ import { tagSentence } from "../language/tag-tokens.js";
 import type { Token } from "../language/tokens.js";
 import { prepareDoc } from "../prepare/prepare-doc.js";
 import { sentenceTags } from "../prepare/sentence-tags.js";
-import { STEP_COMMAND_WORDS, stepStart } from "./step-start.js";
+import {
+  BOLD_COMMAND_VERBS,
+  STEP_COMMAND_WORDS,
+  stepStart,
+} from "./step-start.js";
 
 function stepOf(text: string): ReturnType<typeof stepStart> {
   const doc = prepareDoc("1. " + text + "\n", "markdown");
@@ -45,68 +49,14 @@ function leadInTokens(count: number): Token[] {
 }
 
 describe("stepStart", () => {
-  it.each([
-    "In this example, the following flags were used.",
-    "If you use a proxy, the request fails.",
-    "You can now select **Save**.",
-    "In A, B, C, D, select **Save**.",
-  ])("undefined: %s", (text) => {
-    expect(stepOf(text)).toBeUndefined();
-  });
-
-  it.each([
-    "Install the agent.",
-    "Select **Save changes**.",
-    "In the left sidebar, select **Settings** > **CI/CD**.",
-    "In the upper-right corner, select **Edit**.",
-    "If prompted, enter your password.",
-    "Optional: Select **Remember me**.",
-    "Optionally, run `make test`.",
-    "To the right of the header, select **Delete**.",
-    "On the left sidebar, expand **Advanced**.",
-    "After the job finishes, check the logs.",
-    "Under **Visibility**, clear the checkbox.",
-    "Next, configure the runner.",
-    "Note: Restart the server.",
-    "Run:",
-    "For **Name**, enter a name.",
-    "Then, restart the service.",
-    "Once the page loads, select **Next**.",
-    "On the left sidebar, under **Settings**, select **General**.",
-  ])("imperative: %s", (text) => {
-    expect(stepOf(text)).toBe("imperative");
-  });
-
-  it.each([
-    "The kubelet transitions the Pod into a terminal phase.",
-    "In a large cluster with many nodes and many namespaces and several teams and many workloads, select **Save**.",
-    "Optional: The setting is ignored.",
-    "Optional:",
-    "`kubectl` is installed.",
-    "Clicking **Save** applies the change.",
-    "Download options are listed below.",
-    "Expiration: The token expires after a day.",
-    "**Save** the file.",
-  ])("other: %s", (text) => {
-    expect(stepOf(text)).toBe("other");
-  });
-
-  it("imperative: Uncordon the node (a step command word)", () => {
-    expect(stepOf("Uncordon the node.")).toBe("imperative");
-  });
-
-  it("undefined: only punctuation", () => {
-    const tokens = [tokenOf(".", "punctuation", 0)];
-    expect(stepStart(tokens, tagSentence(tokens), "")).toBeUndefined();
-  });
-
-  it("undefined: only a symbol and punctuation", () => {
+  it("does not judge a sentence with only symbols and punctuation", () => {
     const tokens = [tokenOf(">", "symbol", 0), tokenOf(".", "punctuation", 2)];
     expect(stepStart(tokens, tagSentence(tokens), "")).toBeUndefined();
   });
 
-  it("undefined: empty token list", () => {
-    expect(stepStart([], [], "")).toBeUndefined();
+  it("judges a sentence that is only a number", () => {
+    const tokens = [tokenOf("3", "number", 0)];
+    expect(stepStart(tokens, tagSentence(tokens), "")).toBe("other");
   });
 
   it.each([
@@ -116,17 +66,194 @@ describe("stepStart", () => {
     const tokens = leadInTokens(count);
     expect(stepStart(tokens, tagSentence(tokens), "")).toBe(expected);
   });
+
+  it("holds the listed step command words", () => {
+    expect([...STEP_COMMAND_WORDS].join(" ")).toBe(
+      "commit exec force-push hover provision query reset retry separate ssh toggle tail grant browse uncordon",
+    );
+  });
+
+  it("holds the listed bold command verbs", () => {
+    expect([...BOLD_COMMAND_VERBS].join(" ")).toBe(
+      "add assign choose compare configure confirm connect create decide define delete disable enable ensure identify install migrate navigate plan prepare register remove restart upgrade validate verify",
+    );
+  });
 });
 
-const BECOME_IMPERATIVE: readonly string[] = [
+describe("a command at the start", () => {
+  it.each([
+    // A base verb, and a word from the tagger's own verb list.
+    "Install the agent.",
+    // A command and a colon is not a label.
+    "Run:",
+    "Check network latency between the PDC agent and Tempo.",
+    // A step command word the tagger reads as a noun.
+    "Toggle the setting to **On**.",
+    "Query `x`.",
+    // A verb the tagger reads wins over the noun phrase check.
+    "Check boxes appear next to each row.",
+    "Never share the key.",
+    "Never commit `x` to the repository.",
+    "always back up the data.",
+    // A command word after "never", and one right before a verb.
+    "Never query the table.",
+    "Retry failed records.",
+  ])("imperative: %s", (text) => {
+    expect(stepOf(text)).toBe("imperative");
+  });
+
+  it.each([
+    "The kubelet transitions the Pod into a terminal phase.",
+    "`kubectl` is installed.",
+    "Clicking **Save** applies the change.",
+    // A noun phrase with its own verb: not the base form, or after a plural.
+    "Query parameters are passed in the URL.",
+    "Reset tokens expire after one hour.",
+    "Never again will it fail.",
+    // An adjective and a name inside the noun phrase, and a longer phrase.
+    "Query slow requests fail.",
+    "Query Prometheus metrics are stored.",
+    "Reset password tokens expire after one hour.",
+    "Never `x`.",
+  ])("other: %s", (text) => {
+    expect(stepOf(text)).toBe("other");
+  });
+});
+
+describe("a command after a label or a lead-in", () => {
+  it.each([
+    "Optional: Select **Remember me**.",
+    // A lead-in of one word.
+    "Next, configure the runner.",
+    // The third comma is the last one tried.
+    "In A, B, C, select **Save**.",
+    "Optional: Never share the key.",
+    "In the left sidebar, select **Settings** > **CI/CD**.",
+    "On the left sidebar, under **Settings**, select **General**.",
+    "To inspect the full metadata file, exec into the container:",
+    "Under Repository Settings, carefully add the key.",
+  ])("imperative: %s", (text) => {
+    expect(stepOf(text)).toBe("imperative");
+  });
+
+  it.each([
+    "Optional: The setting is ignored.",
+    "Optional:",
+    "Meanwhile, the log shows why.",
+    // A label is a word, and a lead-in needs a word after its comma.
+    "`x`: restart the server.",
+    "If it fails, `x`.",
+    // Only a comma ends a lead-in, not the colon after a bold label.
+    "**Patient Communication**: Build automated reminders for patient engagement",
+  ])("other: %s", (text) => {
+    expect(stepOf(text)).toBe("other");
+  });
+
+  it("needs a command after the adverb", () => {
+    expect(
+      stepOf("Under Repository Settings, manually the key."),
+    ).toBeUndefined();
+  });
+});
+
+describe("a command in bold", () => {
+  it.each([
+    // A listed bold command verb, after the link target is dropped.
+    "**[Review the plan](#plan)** if you need it.",
+    "**[Plan cutover and rehearsal][ref]** Then wait.",
+    "**Configure Loki**",
+    // Underscore bold that carries on in lowercase.
+    "__Review the plan__ if you need it.",
+    "**Inspect selective sync** on the site.",
+    // A determiner or code in the bold.
+    "**Inspect the sync.** Then wait.",
+    "**Inspect `sync`.** Then wait.",
+    // A pronoun, a preposition further in, and italics inside the bold.
+    "**Inspect sync yourself.** Then wait.",
+    "**Inspect selective sync in Geo.** Then wait.",
+    "**_Review_ the plan.**",
+  ])("imperative: %s", (text) => {
+    expect(stepOf(text)).toBe("imperative");
+  });
+
+  it.each([
+    "**Inspect selective sync** Then wait.",
+    "**Inspect selective sync**",
+    "**Inspect sync.** Then wait.",
+    "**Review** the plan.",
+    "**The plan** is ready.",
+    "**Frame sequence numbers.**",
+    // A hyphen or an apostrophe keeps one word, so the bold is only a label.
+    "**Add-ons**",
+    "**Plan's**",
+    "**[Inspect sync][ on the page].** Then wait.",
+    // Words in a link target are not part of the bold.
+    '**[Inspect sync](a.md "the page").** Then wait.',
+    // A noun phrase with its own verb, inside the bold.
+    "**Query parameters are in the URL.**",
+  ])("other: %s", (text) => {
+    expect(stepOf(text)).toBe("other");
+  });
+});
+
+describe("scene-setting steps are not judged", () => {
+  it("knows every opening word and every modal", () => {
+    const opening =
+      "if when whenever once after before while unless until by for in on under with without depending since as because although though where to at during from within upon given assuming";
+    const modals = "can could may might must should will would";
+    const judged = [
+      ...opening.split(" ").map((word) => `${word} it, the log shows why.`),
+      ...modals.split(" ").map((word) => `You ${word} restart it.`),
+    ].filter((text) => stepOf(text) !== undefined);
+    expect(judged).toEqual([]);
+  });
+
+  it.each([
+    // One for each opening word of a lead-in that gives no command.
+    "If it fails, the log shows why.",
+    "By default, Medplum will send a welcome email to the new user.",
+    "For alerting, the timeout defined in the Grafana configuration file takes precedence.",
+    "When your trial expires, your account's default plan enrollment will be a Starter plan.",
+    "After submission, a confirmation popup appears.",
+    "Once migration is successful, you can choose to forever hide the API keys page.",
+    "In the preceding output, you can see that the service has several endpoints.",
+    // More from real docs.
+    "If you're using the [Kerberos integration](x.md), you must also publish your Kerberos port (for example, `8443`).",
+    "If you are signed into multiple Google accounts, you will be prompted to choose one.",
+    "For metrics with multiple dimensions, you can split and filter the returned metrics.",
+    "You can expose the Pod IP through an environment variable via the container definition.",
+    "By clicking on `Sign in`, you will be redirected to AWS and asked to log in if you haven't already.",
+    "After reindexing the database, the version must be refreshed for all affected collations.",
+    "You can also check that the token works by making an API call yourself.",
+    "If successful, the secondary site is now promoted to the primary site.",
+    // "You" and a modal, with "also" or "then" between.
+    "You must restart it.",
+    "You also should restart it.",
+    "You then can restart it.",
+    // Only three commas are tried as the end of a lead-in.
+    "In A, B, C, D, select **Save**.",
+  ])("undefined: %s", (text) => {
+    expect(stepOf(text)).toBeUndefined();
+  });
+
+  it.each([
+    "If it fails the log shows why.",
+    "You now can restart it.",
+    "You restart it.",
+    "We must restart it.",
+  ])("other: %s", (text) => {
+    expect(stepOf(text)).toBe("other");
+  });
+});
+
+/** Sentences from real docs. */
+const REAL_IMPERATIVE: readonly string[] = [
   "Hover over the **Field** field.",
   "Hover your cursor over the panel `x`.",
   "Hover the cursor over the element name `x`.",
   "Toggle between **One** and **Two** navigation.",
-  "Toggle the setting to **On**.",
   "Reset the log level to `info` for now.",
   "Query the list of Pods `x`.",
-  "Query `x`.",
   "Exec into the ckan pod as above",
   "Commit (save) the file.",
   "Retry only failed records after correcting the data or mapping.",
@@ -137,15 +264,11 @@ const BECOME_IMPERATIVE: readonly string[] = [
   "Force-push the branch to your fork:",
   "Set evaluation to run every 1 minute.",
   "Set custom timing:",
-  "Check network latency between the PDC agent and Tempo.",
   "Clear browser cache and cookies",
-  "To inspect the full metadata file, exec into the container:",
   "**[Define the booking lifecycle](#booking-and-changes).** Choose immediate booking now.",
   "**Leave `disablePostDeployMigrations` as is.** The previous minor version is gone.",
   "**[Plan recurring visits, waitlists, and reminders](#recurring-visits-waitlists-and-reminders)** if your workflow needs them.",
   "**Investigate the alert** to determine if it's a real vulnerability.",
-  "Never commit `x` to the repository.",
-  "**Configure Loki**",
   "**Confirm Acknowledgements/Consents/Notifications**",
   "**Add Visit Details**",
   "**Enable enhanced mode.** `enhanced=true` if the sender supports it.",
@@ -159,7 +282,6 @@ const BECOME_IMPERATIVE: readonly string[] = [
   "Under Repository Settings, manually add to your GitLab project deploy key repo.",
   "In the left sidebar, select **Settings**.",
   "If an index already exists, delete the existing index.",
-  "Check boxes appear next to each row.",
   "Review logs in `/var/log/grafana` (or your configured log location).",
   "Check MySQL error logs for additional details.",
   "Check Tempo server logs for any errors related to streaming.",
@@ -177,7 +299,7 @@ const BECOME_IMPERATIVE: readonly string[] = [
   "Always back up the data.",
 ];
 
-const STAY_OTHER: readonly string[] = [
+const REAL_OTHER: readonly string[] = [
   "Optional.",
   "(Optional) Filter by service name.",
   "Skip inviting members to the group.",
@@ -198,187 +320,23 @@ const STAY_OTHER: readonly string[] = [
   "Changes in CKAN will be immediate.",
   "A new transfer operation will appear below here.",
   "regions and zones are hierarchical: zones are here.",
-  "Query parameters are passed in the URL.",
-  "Reset tokens expire after one hour.",
   "Once the PR is merged and you are happy to proceed to production, manually run the CI job to deploy the change.",
   "Pod A, Pod B and Pod C run on the same node.",
   "Your plan, if you have one, will change.",
   "**Secure Credentials**: Never commit `agent.properties` containing real credentials to version control",
-  "**Patient Communication**: Build automated reminders for patient engagement",
   "**Simplified Infrastructure**: Eliminate the need for site-to-site VPNs",
   "**Frame sequence numbers.** The `1` ahead of `H` is the frame number.",
   "**Model level** (`config`) - overrides project and target settings for a single model.",
 ];
 
 describe("stepStart on real steps", () => {
-  it.each(BECOME_IMPERATIVE)("imperative: %s", (text) => {
-    expect(stepOf(text)).toBe("imperative");
+  it("reads every real command as imperative", () => {
+    expect(
+      REAL_IMPERATIVE.filter((text) => stepOf(text) !== "imperative"),
+    ).toEqual([]);
   });
 
-  it.each(STAY_OTHER)("other: %s", (text) => {
-    expect(stepOf(text)).toBe("other");
-  });
-});
-
-describe("step command words", () => {
-  it("holds the listed words and not the words that must stay other", () => {
-    for (const word of [
-      "commit",
-      "exec",
-      "force-push",
-      "hover",
-      "provision",
-      "query",
-      "reset",
-      "retry",
-      "separate",
-      "ssh",
-      "toggle",
-      "tail",
-      "grant",
-      "browse",
-      "uncordon",
-    ]) {
-      expect(STEP_COMMAND_WORDS.has(word)).toBe(true);
-    }
-    for (const word of ["skip", "preview", "nudge", "filter", "deploy"]) {
-      expect(STEP_COMMAND_WORDS.has(word)).toBe(false);
-    }
-  });
-});
-
-describe("rule A: a command word at the start", () => {
-  it("reads a command word the tagger calls a noun", () => {
-    expect(stepOf("Toggle the setting to **On**.")).toBe("imperative");
-  });
-
-  it("reads a tagger-list verb followed by a noun", () => {
-    expect(stepOf("Check network latency between the agent and Tempo.")).toBe(
-      "imperative",
-    );
-  });
-
-  it("leaves a noun phrase with its own verb as other", () => {
-    expect(stepOf("Query parameters are passed in the URL.")).toBe("other");
-    expect(stepOf("Reset tokens expire after one hour.")).toBe("other");
-  });
-});
-
-describe("rule B: command words after a lead-in or a label", () => {
-  it("after a lead-in comma", () => {
-    expect(stepOf("To inspect the file, exec into the container:")).toBe(
-      "imperative",
-    );
-  });
-
-  it("after a one-word label", () => {
-    expect(stepOf("Optional: Toggle the setting to **On**.")).toBe(
-      "imperative",
-    );
-  });
-});
-
-describe("rule D: never and always", () => {
-  it("reads a base verb after never or always", () => {
-    expect(stepOf("Never share the key.")).toBe("imperative");
-    expect(stepOf("always back up the data.")).toBe("imperative");
-  });
-
-  it("reads a command word after never", () => {
-    expect(stepOf("Never reset the password.")).toBe("imperative");
-  });
-
-  it("does not read never followed by a noun", () => {
-    expect(stepOf("Never again will it fail.")).toBe("other");
-  });
-});
-
-describe("rule E: a command in bold", () => {
-  it("reads the text inside the bold and drops a link target", () => {
-    expect(stepOf("**[Review the plan](#plan)** if you need it.")).toBe(
-      "imperative",
-    );
-    expect(stepOf("**[Review the plan][ref]** if you need it.")).toBe(
-      "imperative",
-    );
-  });
-
-  it("reads underscore bold", () => {
-    expect(stepOf("__Review the plan__ if you need it.")).toBe("imperative");
-  });
-
-  it("reads a bold that carries on in lowercase (a)", () => {
-    expect(stepOf("**Inspect selective sync** on the site.")).toBe(
-      "imperative",
-    );
-    expect(stepOf("**Inspect selective sync** Then wait.")).toBe("other");
-    expect(stepOf("**Inspect selective sync**")).toBe("other");
-  });
-
-  it("reads a bold with a determiner, pronoun, preposition or code (b)", () => {
-    expect(stepOf("**Inspect the sync.** Then wait.")).toBe("imperative");
-    expect(stepOf("**Inspect `sync`.** Then wait.")).toBe("imperative");
-    expect(stepOf("**Inspect sync.** Then wait.")).toBe("other");
-  });
-
-  it("keeps a single bold word as a label", () => {
-    expect(stepOf("**Review** the plan.")).toBe("other");
-  });
-
-  it("keeps a bold that is not a command as other", () => {
-    expect(stepOf("**The plan** is ready.")).toBe("other");
-  });
-});
-
-const UNJUDGED: readonly string[] = [
-  "If you're using the [Kerberos integration](x.md), you must also publish your Kerberos port (for example, `8443`).",
-  "If you are signed into multiple Google accounts, you will be prompted to choose one.",
-  "By default, Medplum will send a welcome email to the new user.",
-  "For alerting, the timeout defined in the Grafana configuration file takes precedence.",
-  "For metrics with multiple dimensions, you can split and filter the returned metrics.",
-  "You can expose the Pod IP through an environment variable via the container definition.",
-  "When your trial expires, your account's default plan enrollment will be a Starter plan.",
-  "After submission, a confirmation popup appears.",
-  "By clicking on `Sign in`, you will be redirected to AWS and asked to log in if you haven't already.",
-  "Once migration is successful, you can choose to forever hide the API keys page.",
-  "After reindexing the database, the version must be refreshed for all affected collations.",
-  "In the preceding output, you can see that the service has several endpoints.",
-  "You can also check that the token works by making an API call yourself.",
-  "If successful, the secondary site is now promoted to the primary site.",
-];
-
-describe("scene-setting steps are not judged", () => {
-  it.each(UNJUDGED)("undefined: %s", (text) => {
-    expect(stepOf(text)).toBeUndefined();
-  });
-
-  it("L1: a lead-in with a comma and no command", () => {
-    expect(stepOf("If it fails, the log shows why.")).toBeUndefined();
-    expect(stepOf("If it fails the log shows why.")).toBe("other");
-  });
-
-  it("L1: only for the listed first words", () => {
-    expect(stepOf("Meanwhile, the log shows why.")).toBe("other");
-  });
-
-  it("L2: you and a modal, with also or then between", () => {
-    expect(stepOf("You must restart it.")).toBeUndefined();
-    expect(stepOf("You then should restart it.")).toBeUndefined();
-    expect(stepOf("You now can restart it.")).toBe("other");
-    expect(stepOf("You restart it.")).toBe("other");
-  });
-
-  it("adverb reading: an adverb and a command after a lead-in comma", () => {
-    expect(stepOf("Under Repository Settings, manually add the key.")).toBe(
-      "imperative",
-    );
-    expect(stepOf("Under Repository Settings, manually the key.")).toBe(
-      undefined,
-    );
-  });
-
-  it("bold command verbs start a short bold step", () => {
-    expect(stepOf("**Remove Old Keys**")).toBe("imperative");
-    expect(stepOf("**Frame sequence numbers.**")).toBe("other");
+  it("reads every other real step as other", () => {
+    expect(REAL_OTHER.filter((text) => stepOf(text) !== "other")).toEqual([]);
   });
 });

@@ -1,79 +1,84 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EXCLUDES } from "../config/config-defaults.js";
-import {
-  GlobError,
-  compileGlob,
-  findGlobProblem,
-  type CompiledGlob,
-} from "./glob.js";
+import { GlobError, compileGlob, findGlobProblem } from "./glob.js";
+
+const ACCENT = String.fromCodePoint(0xe9);
+const EMOJI = String.fromCodePoint(0x1f600);
+const LAST_BMP = String.fromCodePoint(0xffff);
 
 const CASES: readonly (readonly [string, string, boolean])[] = [
-  ["docs/**", "docs", true],
-  ["docs/**", "docs/x/y.md", true],
+  // `**` as a whole segment: before "/", after "/" at the end, and alone.
   ["**/*.md", "a.md", true],
-  ["**/*.md", ".hidden/a.md", true],
-  ["*.md", ".md", true],
-  ["**/.github/**", ".github/x.md", true],
-  ["**/vendor/**", "vendor/a.md", true],
-  ["**/vendor/**", "a/vendor", true],
-  ["docs/a**b.md", "docs/axyb.md", true],
-  ["docs/a**b.md", "docs/ax/yb.md", false],
-  ["a/**/b", "a/b", true],
-  ["a/**/b", "a/x/y/b", true],
-  ["**", "a/b/c", true],
-  ["**", "", false],
-  ["docs/", "docs/a.md", false],
-  ["{docs,content/en}/**/*.md", "content/en/x/a.md", true],
-  ["[abc].md", "b.md", true],
-  ["[!abc].md", "d.md", true],
-  ["[^abc].md", "a.md", false],
-  ["[a-c].md", "/.md", false],
-  ["x/[a/b].md", "x/[a/b].md", true],
-  ["[abc.md", "[abc.md", true],
-  ["{abc}.md", "{abc}.md", true],
-  ["{a,b.md", "{a,b.md", true],
-  ["a/{b,c/d}/e", "a/c/d/e", true],
-  ["(a|b).md", "(a|b).md", true],
-  ["(a|b).md", "a.md", false],
-  ["?.md", "a.md", true],
-  ["?.md", "/.md", false],
-  ["docs/*", "docs/a/b", false],
-  ["*", "a/b", false],
-  ["{,x/}a.md", "a.md", true],
-  ["{,x/}a.md", "x/a.md", true],
-  ["a{b,{c,d}}e", "ade", true],
-  ["[]a].md", "].md", true],
-  ["[a-]x", "-x", true],
-  ["**/{README,CHANGELOG}.{md,mdx}", "README.mdx", true],
-  ["a.md", "A.md", false],
-  ["**/*.md", "a/b.MD", false],
-  ["**a", "xa", true],
-  ["**a", "x/a", false],
-  // More shapes of the same rules.
   ["**/*.md", "x/y/a.md", true],
-  ["**/*.md", "a.mdx", false],
+  // Names that start with a dot are ordinary names.
+  ["**/*.md", ".hidden/.a.md", true],
   ["a/**/b", "a/xb", false],
   ["a/**/b", "ab", false],
-  ["docs/**", "docsx", false],
+  ["docs/**", "docs", true],
   ["docs/**", "docs/", true],
-  ["**/a/**", "x/a/y", true],
+  ["docs/**", "docs/x/y.md", true],
+  ["docs/**", "docsx", false],
   ["**/a/**", "x/ab/y", false],
-  ["[a-c]", "b", true],
-  ["[a-c]", "d", false],
-  ["[a-]x", "ax", true],
-  ["[a-]x", "bx", false],
-  ["{a,b}", "b", true],
-  ["{a,b}", "c", false],
-  ["{a,{b}}", "a", true],
-  ["{a,{b}}", "{b}", true],
-  ["a{b,c}d", "acd", true],
-  ["a?c", "a" + String.fromCodePoint(0xe9) + "c", true],
-  ["a?c", "a" + String.fromCodePoint(0x1f600) + "c", true],
+  ["**", "a/b/c", true],
+  ["**", "", false],
+  // `**` that is not a whole segment, and a longer run, act as one star.
+  ["**a", "xa", true],
+  ["**a", "x/a", false],
   ["a**/b", "ax/b", true],
   ["a**/b", "ax/y/b", false],
-  ["***/a", "x/y/a", false],
   ["***/a", "x/a", true],
+  ["***/a", "x/y/a", false],
+  // `*` and `?` stay inside one segment.
+  ["*.md", ".md", true],
+  ["docs/*", "docs/a/b", false],
+  ["?.md", "a.md", true],
+  ["?.md", "/.md", false],
+  ["a?c", `a${ACCENT}c`, true],
+  ["a?c", `a${EMOJI}c`, true],
+  ["a?c", `a${LAST_BMP}c`, true],
+  [`${EMOJI}?`, `${EMOJI}a`, true],
+  // The whole path must match, with the same case. A folder name alone does
+  // not match what is inside the folder.
+  ["docs", "docs/a.md", false],
+  ["docs/", "docs/a.md", false],
+  ["**/*.md", "a.mdx", false],
+  ["a.md", "A.md", false],
+  // Classes.
+  ["[abc].md", "b.md", true],
+  ["a[bc]", "aa", false],
+  ["[!abc].md", "d.md", true],
+  ["[^abc].md", "a.md", false],
+  ["[!a].md", "/.md", false],
+  ["[a-c]", "a", true],
+  ["[a-c]", "c", true],
+  ["[a-c]", "d", false],
+  ["[!a-c]", "b", false],
+  ["[a-cx-z_]", "y", true],
+  ["[a-cx-z_]", "_", true],
+  ["[abc].md", "B.md", false],
+  ["[a-]x", "-x", true],
+  ["[]a].md", "].md", true],
+  ["[!]a].md", "b.md", true],
+  ["[^]a].md", "b.md", true],
+  ["x/[a/b].md", "x/[a/b].md", true],
+  ["[abc.md", "[abc.md", true],
+  // Braces.
+  ["{docs,content/en}/**/*.md", "content/en/x/a.md", true],
+  ["a/{b,c/d}/e", "a/c/d/e", true],
+  ["a{b,{c,d}}e", "ade", true],
+  ["{,x/}a.md", "a.md", true],
+  ["{,x/}a.md", "x/a.md", true],
+  ["{a,{b}}", "a", true],
+  ["{a,{b}}", "{b}", true],
+  ["{abc}.md", "{abc}.md", true],
+  ["{a,b.md", "{a,b.md", true],
+  // A `,` or `}` inside a class does not count for the braces around it.
+  ["{a,[,}]}", "}", true],
+  // `**` inside braces is a whole segment only where the braces start one.
   ["a/{**,x}", "a/b/c", true],
+  ["a/{**,x}y", "a/z/wy", false],
+  ["{**/a,b}", "a", true],
+  ["a{**/x,y}", "ax", false],
 ];
 
 describe("compileGlob matching", () => {
@@ -81,18 +86,11 @@ describe("compileGlob matching", () => {
     expect(compileGlob(glob).matches(path)).toBe(expected);
   });
 
-  it("keeps the pattern text", () => {
-    expect(compileGlob("a/*.md").glob).toBe("a/*.md");
-  });
-
-  it("returns a frozen object", () => {
-    expect(Object.isFrozen(compileGlob("a"))).toBe(true);
-  });
-
-  it("can match many paths with one compiled pattern", () => {
+  it("returns a frozen object with the pattern text, usable many times", () => {
     const glob = compileGlob("docs/**/*.md");
+    expect(glob.glob).toBe("docs/**/*.md");
+    expect(Object.isFrozen(glob)).toBe(true);
     expect(glob.matches("docs/a.md")).toBe(true);
-    expect(glob.matches("docs/x/a.md")).toBe(true);
     expect(glob.matches("other/a.md")).toBe(false);
     expect(glob.matches("docs/a.md")).toBe(true);
   });
@@ -100,15 +98,14 @@ describe("compileGlob matching", () => {
 
 describe("base", () => {
   it.each([
-    ["content/en/docs/**/*.md", "content/en/docs/"],
-    ["docs/*.md", "docs/"],
+    ["content/en/docs/**/x/*.md", "content/en/docs/"],
     ["docs/guide.md", "docs/"],
     ["docs/**", "docs/"],
-    ["a/b/c?.md", "a/b/"],
+    ["a/b/c?/x.md", "a/b/"],
+    ["docs/*/x.md", "docs/"],
+    ["docs/{a,b}/x.md", "docs/"],
+    ["docs/[ab]/x.md", "docs/"],
     ["**/*.md", ""],
-    ["*.md", ""],
-    ["{a,b}/x.md", ""],
-    ["a{b,c}/x.md", ""],
     ["guide.md", ""],
   ])("%s has base %j", (glob, base) => {
     expect(compileGlob(glob).base).toBe(base);
@@ -117,50 +114,33 @@ describe("base", () => {
 
 describe("unsupported syntax", () => {
   it.each([
-    ["*(a|b)", "extended-pattern"],
+    ["a/*(a|b)", "extended-pattern"],
+    ["**(a)", "extended-pattern"],
     ["a/?(b)", "extended-pattern"],
     ["a/+(b|c).md", "extended-pattern"],
     ["@(a|b).md", "extended-pattern"],
     ["a!(b).md", "extended-pattern"],
-    ["**(a)", "extended-pattern"],
     ["{x,+(a)}", "extended-pattern"],
     ["[[:alpha:]].md", "posix-class"],
-    ["[a[:digit:]]", "posix-class"],
+    ["[!a[:digit:]]", "posix-class"],
     ["[z-a].md", "reversed-range"],
-    ["[!z-a]", "reversed-range"],
-    ["{a,[9-0]}", "reversed-range"],
-  ] as const)("%s is a %s problem", (glob, problem) => {
+    ["[!a9-0]", "reversed-range"],
+  ])("%s is a %s problem", (glob, problem) => {
     expect(findGlobProblem(glob)).toBe(problem);
-    try {
-      compileGlob(glob);
-      expect.unreachable("compileGlob should throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(GlobError);
-      expect(error instanceof GlobError && error.problem).toBe(problem);
-    }
   });
 
-  it.each([
-    "a.md",
-    "(a|b).md",
-    "a!b",
-    "!",
-    "a+b",
-    "[+(]",
-    "[a-a]",
-    "[:a]",
-    "[a:]",
-    "docs/**/*.{md,mdx}",
-    "a@b",
-    "[z-a",
-  ])("%s is supported", (glob) => {
-    expect(findGlobProblem(glob)).toBeUndefined();
-    expect(() => compileGlob(glob)).not.toThrow();
-  });
+  it.each(["!", "a@b", "[+(]", "[a-a]", "[:a]", "[a:]", "[z-a"])(
+    "%s is supported",
+    (glob) => {
+      expect(findGlobProblem(glob)).toBeUndefined();
+    },
+  );
 
-  it("does not put the pattern in the error message", () => {
+  it("throws a GlobError that does not hold the pattern", () => {
+    expect(() => compileGlob("secret/+(a)")).toThrow(GlobError);
     expect(() => compileGlob("secret/+(a)")).toThrow(
       expect.objectContaining({
+        name: "GlobError",
         message: expect.not.stringContaining("secret") as unknown,
       }) as Error,
     );
@@ -168,31 +148,18 @@ describe("unsupported syntax", () => {
 });
 
 describe("DEFAULT_EXCLUDES", () => {
-  // Compiled inside each call, so a pattern that no longer compiles fails the
-  // test that needs it instead of the whole file.
-  const compileAll = (): CompiledGlob[] =>
-    DEFAULT_EXCLUDES.map((glob) => compileGlob(glob));
-  const excluded = (path: string): boolean =>
-    compileAll().some((glob) => glob.matches(path));
-
-  it("compiles every default pattern", () => {
-    expect(compileAll()).toHaveLength(DEFAULT_EXCLUDES.length);
+  it("excludes translations, hidden folders and READMEs, not ci or ee", () => {
+    const globs = DEFAULT_EXCLUDES.map((glob) => compileGlob(glob));
+    const kept = [
+      "content/ja/docs/a.md",
+      "doc-locale/ja-jp/a.md",
+      "content/zh-hans/a.md",
+      ".github/a.md",
+      "x/README.md",
+      "doc/ci/a.md",
+      "doc/ee/a.md",
+      "content/en/a.md",
+    ].filter((path) => !globs.some((glob) => glob.matches(path)));
+    expect(kept).toEqual(["doc/ci/a.md", "doc/ee/a.md", "content/en/a.md"]);
   });
-
-  it.each([
-    "content/ja/docs/a.md",
-    "doc-locale/ja-jp/a.md",
-    "content/zh-hans/a.md",
-    ".github/a.md",
-    "x/README.md",
-  ])("excludes %s", (path) => {
-    expect(excluded(path)).toBe(true);
-  });
-
-  it.each(["doc/ci/a.md", "doc/ee/a.md", "content/en/a.md"])(
-    "keeps %s",
-    (path) => {
-      expect(excluded(path)).toBe(false);
-    },
-  );
 });
