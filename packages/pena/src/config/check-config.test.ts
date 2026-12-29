@@ -27,18 +27,36 @@ function runWith(
   return run({ version: 1, ...extra }, lines);
 }
 
-function only(result: ConfigCheckResult): {
-  key: string;
-  line: number | undefined;
-  message: string;
-} {
-  expect(result.warnings).toEqual([]);
-  expect(result.errors).toHaveLength(1);
-  const [issue] = result.errors;
-  if (issue === undefined) {
-    throw new Error("no issue");
+/** The path lineOf is asked about for a key: "a.b[2]" is "a.b.1". */
+function pathOf(key: string): string {
+  return key.replace(/\[(\d+)\]/g, (_, n) => `.${String(Number(n) - 1)}`);
+}
+
+/** Expects `extra` to give this one error, with its line. Returns the config. */
+function refused(
+  extra: Record<string, unknown>,
+  key: string,
+  message: string,
+): TulisConfig {
+  const result = runWith(extra, { [pathOf(key)]: 7 });
+  expect(
+    { errors: result.errors, warnings: result.warnings },
+    JSON.stringify(extra),
+  ).toEqual({ errors: [{ key, line: 7, message }], warnings: [] });
+  return result.config;
+}
+
+/** As `refused` for each bad value, with every setting left at its default. */
+function refusedAll(
+  bads: readonly unknown[],
+  make: (bad: unknown) => Record<string, unknown>,
+  key: string,
+  message: string,
+): void {
+  for (const bad of bads) {
+    const config = refused(make(bad), key, message);
+    expect(config, JSON.stringify(make(bad))).toEqual(DEFAULT_CONFIG);
   }
-  return issue;
 }
 
 function globs(count: number): string[] {
@@ -46,50 +64,44 @@ function globs(count: number): string[] {
 }
 
 describe("defaults and version", () => {
-  it("null gives defaults and the version warning", () => {
-    const result = checkConfig(null);
-    expect(result.config).toEqual(DEFAULT_CONFIG);
-    expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([
-      { key: "version", line: undefined, message: VERSION_WARNING },
-    ]);
-    expect(result.fileVersion).toBeUndefined();
+  it("an empty file gives the defaults and the version warning", () => {
+    for (const value of [null, {}, { version: null }]) {
+      const result = checkConfig(value);
+      expect(result.config).toEqual(DEFAULT_CONFIG);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([
+        { key: "version", line: undefined, message: VERSION_WARNING },
+      ]);
+      expect(result.fileVersion).toBeUndefined();
+    }
   });
 
-  it("{} gives defaults and the version warning", () => {
-    const result = run({});
-    expect(result.config).toEqual(DEFAULT_CONFIG);
-    expect(result.errors).toEqual([]);
-    expect(result.warnings).toHaveLength(1);
+  it("reads version 1 and a newer version without an issue", () => {
+    for (const version of [1, 2]) {
+      const result = run({ version });
+      expect(result.config).toEqual(DEFAULT_CONFIG);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(result.fileVersion).toBe(version);
+    }
   });
 
-  it("{ version: 1 } gives defaults and no issues", () => {
-    const result = run({ version: 1 });
-    expect(result.config).toEqual(DEFAULT_CONFIG);
-    expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([]);
-    expect(result.fileVersion).toBe(1);
+  it("refuses a version that is not a whole number, 1 or more", () => {
+    for (const version of ["1", 0, 1.5, true]) {
+      const result = run({ version }, { version: 1 });
+      expect(result.fileVersion).toBeUndefined();
+      expect(result.errors).toEqual([
+        {
+          key: "version",
+          line: 1,
+          message: "version must be a whole number, 1 or more.",
+        },
+      ]);
+    }
   });
 
-  it("version 2 is returned without an error", () => {
-    const result = run({ version: 2 });
-    expect(result.fileVersion).toBe(2);
-    expect(result.errors).toEqual([]);
-  });
-
-  it.each([["1"], [0], [1.5], [true]])("version %j is an error", (version) => {
-    const result = run({ version }, { version: 1 });
-    expect(result.fileVersion).toBeUndefined();
-    expect(only(result)).toEqual({
-      key: "version",
-      line: 1,
-      message: "version must be a whole number, 1 or more.",
-    });
-  });
-
-  it.each([[42], ["text"], [[1, 2]], [true]])(
-    "a top-level %j is an error",
-    (value) => {
+  it("refuses a top level that is not a list of settings", () => {
+    for (const value of [42, "text", [1, 2], true, undefined]) {
       const result = checkConfig(value);
       expect(result.config).toEqual(DEFAULT_CONFIG);
       expect(result.errors).toEqual([
@@ -100,8 +112,8 @@ describe("defaults and version", () => {
             "The file must be a list of settings, one `key: value` per line.",
         },
       ]);
-    },
-  );
+    }
+  });
 });
 
 describe("a full valid file", () => {
@@ -156,218 +168,167 @@ describe("a full valid file", () => {
 });
 
 describe("simple settings", () => {
-  it("prodBranch", () => {
-    expect(runWith({ prodBranch: "trunk" }).config.prodBranch).toBe("trunk");
-    for (const bad of ["bad name", "", 5]) {
-      const result = runWith({ prodBranch: bad }, { prodBranch: 4 });
-      expect(only(result)).toEqual({
-        key: "prodBranch",
-        line: 4,
-        message: "prodBranch must be a valid git branch name.",
-      });
-      expect(result.config.prodBranch).toBe("main");
-    }
-  });
-
-  it("threshold boundaries", () => {
-    for (const ok of [0.5, 1, 0.75]) {
-      const result = runWith({ threshold: ok });
+  it("accepts each at its limits", () => {
+    for (const [name, value, read] of [
+      ["prodBranch", "trunk", "trunk"],
+      ["threshold", 0.5, 0.5],
+      ["threshold", 1, 1],
+      ["threshold", 0.75, 0.75],
+      ["minDocs", 1, 1],
+      ["minDocs", 1000000, 1000000],
+      ["maxFileSize", "1KB", 1024],
+      ["maxFileSize", "10MB", 10485760],
+      ["maxFileSize", 2048, 2048],
+      ["defaultExcludes", false, false],
+    ] as const) {
+      const result = runWith({ [name]: value });
       expect(result.errors).toEqual([]);
-      expect(result.config.threshold).toBe(ok);
-    }
-    for (const bad of [0.49, 1.01, "0.8", NaN, Infinity]) {
-      const result = runWith({ threshold: bad }, { threshold: 3 });
-      expect(only(result)).toEqual({
-        key: "threshold",
-        line: 3,
-        message:
-          "threshold must be a number from 0.5 to 1, for example 0.8 for 80%.",
-      });
-      expect(result.config.threshold).toBe(0.8);
+      expect(result.config[name]).toBe(read);
     }
   });
 
-  it("minDocs", () => {
-    expect(runWith({ minDocs: 1 }).config.minDocs).toBe(1);
-    expect(runWith({ minDocs: 1000000 }).config.minDocs).toBe(1000000);
-    for (const bad of [0, 1000001, 2.5, "5"]) {
-      const result = runWith({ minDocs: bad }, { minDocs: 5 });
-      expect(only(result)).toEqual({
-        key: "minDocs",
-        line: 5,
-        message: "minDocs must be a whole number from 1 to 1000000.",
-      });
-      expect(result.config.minDocs).toBe(5);
-    }
-  });
-
-  it("maxFileSize", () => {
-    expect(runWith({ maxFileSize: "1KB" }).config.maxFileSize).toBe(1024);
-    expect(runWith({ maxFileSize: "10MB" }).config.maxFileSize).toBe(10485760);
-    expect(runWith({ maxFileSize: 2048 }).config.maxFileSize).toBe(2048);
-    for (const bad of ["big", "1GB", true, -5, 1.5]) {
-      const result = runWith({ maxFileSize: bad }, { maxFileSize: 6 });
-      expect(only(result)).toEqual({
-        key: "maxFileSize",
-        line: 6,
-        message:
-          "maxFileSize must be a size such as 1MB or 500KB, or a whole number of bytes.",
-      });
-      expect(result.config.maxFileSize).toBe(1048576);
-    }
-    for (const bad of [1023, "10241KB", 0, 10485761]) {
-      const result = runWith({ maxFileSize: bad }, { maxFileSize: 6 });
-      expect(only(result)).toEqual({
-        key: "maxFileSize",
-        line: 6,
-        message: "maxFileSize must be from 1KB to 10MB.",
-      });
-      expect(result.config.maxFileSize).toBe(1048576);
-    }
-  });
-
-  it("defaultExcludes", () => {
-    expect(runWith({ defaultExcludes: false }).config.defaultExcludes).toBe(
-      false,
+  it("refuses a bad branch name or threshold", () => {
+    refusedAll(
+      ["bad name", "", 5],
+      (prodBranch) => ({ prodBranch }),
+      "prodBranch",
+      "prodBranch must be a valid git branch name.",
     );
-    for (const bad of ["true", 1]) {
-      const result = runWith({ defaultExcludes: bad }, { defaultExcludes: 8 });
-      expect(only(result)).toEqual({
-        key: "defaultExcludes",
-        line: 8,
-        message: "defaultExcludes must be true or false.",
-      });
-      expect(result.config.defaultExcludes).toBe(true);
-    }
+    refusedAll(
+      [0.49, 1.01, "0.8", NaN, Infinity],
+      (threshold) => ({ threshold }),
+      "threshold",
+      "threshold must be a number from 0.5 to 1, for example 0.8 for 80%.",
+    );
+  });
+
+  it("refuses a bad minDocs or defaultExcludes", () => {
+    refusedAll(
+      [0, 1000001, 2.5, "5"],
+      (minDocs) => ({ minDocs }),
+      "minDocs",
+      "minDocs must be a whole number from 1 to 1000000.",
+    );
+    refusedAll(
+      ["true", 1],
+      (defaultExcludes) => ({ defaultExcludes }),
+      "defaultExcludes",
+      "defaultExcludes must be true or false.",
+    );
+  });
+
+  it("refuses a bad maxFileSize, or one out of range", () => {
+    refusedAll(
+      ["big", "1GB", true, -5, 1.5],
+      (maxFileSize) => ({ maxFileSize }),
+      "maxFileSize",
+      "maxFileSize must be a size such as 1MB or 500KB, or a whole number of bytes.",
+    );
+    refusedAll(
+      [1023, "10241KB", 0, 10485761],
+      (maxFileSize) => ({ maxFileSize }),
+      "maxFileSize",
+      "maxFileSize must be from 1KB to 10MB.",
+    );
   });
 });
 
 describe("glob lists", () => {
-  it("accepts good globs", () => {
-    const result = runWith({
-      include: ["a/*.md", "**/x?.mdx", "a".repeat(500), "docs/{a,b}/**"],
-    });
+  it("accepts good globs, and `..` inside a name", () => {
+    const include = [
+      "a/*.md",
+      "**/x?.mdx",
+      "a".repeat(500),
+      "docs/{a,b}/**",
+      "a..b/*.md",
+      "{a,b}/**/*.md",
+      "[a-c]?.md",
+      "(a|b).md",
+      "[a-]x",
+    ];
+    const result = runWith({ include });
     expect(result.errors).toEqual([]);
-    expect(result.config.include).toHaveLength(4);
+    expect(result.config.include).toEqual(include);
   });
 
   it("limits the number of globs", () => {
     expect(runWith({ include: globs(200) }).errors).toEqual([]);
-    const tooMany = runWith({ include: globs(201) }, { include: 2 });
-    expect(only(tooMany)).toEqual({
-      key: "include",
-      line: 2,
-      message: "include must have from 1 to 200 patterns.",
-    });
-    expect(tooMany.config.include).toEqual(DEFAULT_CONFIG.include);
-
-    const empty = runWith({ include: [] });
-    expect(only(empty).message).toBe(
+    expect(runWith({ exclude: [] }).errors).toEqual([]);
+    refusedAll(
+      [globs(201), []],
+      (include) => ({ include }),
+      "include",
       "include must have from 1 to 200 patterns.",
     );
-    expect(runWith({ exclude: [] }).errors).toEqual([]);
-    expect(only(runWith({ exclude: globs(201) })).message).toBe(
+    refusedAll(
+      [globs(201)],
+      (exclude) => ({ exclude }),
+      "exclude",
       "exclude must have from 0 to 200 patterns.",
     );
   });
 
-  it("rejects a value that is not a list", () => {
-    for (const bad of ["a/*.md", 5, { a: 1 }]) {
-      const result = runWith({ exclude: bad }, { exclude: 9 });
-      expect(only(result)).toEqual({
-        key: "exclude",
-        line: 9,
-        message: "exclude must be a list of file patterns.",
-      });
-      expect(result.config.exclude).toEqual([]);
-    }
+  it("refuses a value that is not a list", () => {
+    refusedAll(
+      ["a/*.md", 5, { a: 1 }],
+      (exclude) => ({ exclude }),
+      "exclude",
+      "exclude must be a list of file patterns.",
+    );
   });
 
-  it.each([
-    ["empty", ""],
-    ["501 characters", "a".repeat(501)],
-    ["a control character", "a\u0001b"],
-    ["DEL", "a\u007fb"],
-    ["a newline", "a\nb"],
-    ["a leading slash", "/docs/*.md"],
-    ["a leading !", "!docs/*.md"],
-    ["a drive letter", "C:docs"],
-    ["a backslash", "docs\\a.md"],
-    ["a .. segment", "docs/../a.md"],
-    ["a leading ..", "../a.md"],
-    ["a trailing ..", "docs/.."],
-    ["a number", 5],
-    ["null", null],
-  ])("rejects an item with %s", (_name, bad) => {
-    const result = runWith({ include: ["ok/*.md", bad] }, { "include.1": 12 });
-    expect(only(result)).toEqual({
-      key: "include[2]",
-      line: 12,
-      message: `include[2] ${GLOB_ITEM_TEXT}`,
-    });
-    // One bad item sends the whole list to its default.
-    expect(result.config.include).toEqual(DEFAULT_CONFIG.include);
+  // One bad item sends the whole list to its default.
+  it("refuses an item that is no relative pattern", () => {
+    refusedAll(
+      [
+        "",
+        "a".repeat(501),
+        "a\u0001b",
+        "a\u007fb",
+        "a\nb",
+        "/docs/*.md",
+        "!docs/*.md",
+        "C:docs",
+        "c:docs",
+        "docs\\a.md",
+        "docs/../a.md",
+        "../a.md",
+        "docs/..",
+        "/+(a)",
+        5,
+        null,
+      ],
+      (bad) => ({ include: ["ok/*.md", bad] }),
+      "include[2]",
+      `include[2] ${GLOB_ITEM_TEXT}`,
+    );
   });
 
-  it("allows .. inside a segment name", () => {
-    expect(runWith({ include: ["a..b/*.md"] }).errors).toEqual([]);
-  });
-
-  it("reports every bad item", () => {
-    const result = runWith({ exclude: ["/a", "b", "!c"] });
-    expect(result.errors.map((issue) => issue.key)).toEqual([
-      "exclude[1]",
-      "exclude[3]",
-    ]);
-  });
-});
-
-describe("unsupported pattern syntax", () => {
-  const MESSAGE =
+  const SYNTAX =
     "uses pattern syntax Tulis doesn't support: extended patterns such as `+(a|b)`, classes such as `[[:alpha:]]`, and reversed ranges such as `[z-a]`.";
 
-  it.each([
-    ["an extended pattern", "docs/+(a|b).md"],
-    ["a class", "docs/[[:alpha:]].md"],
-    ["a reversed range", "docs/[z-a].md"],
-  ])("rejects %s in include", (_name, bad) => {
-    const result = runWith({ include: ["ok/*.md", bad] }, { "include.1": 7 });
-    expect(only(result)).toEqual({
-      key: "include[2]",
-      line: 7,
-      message: `include[2] ${MESSAGE}`,
-    });
-    expect(result.config.include).toEqual(DEFAULT_CONFIG.include);
+  it("refuses unsupported syntax in each list that takes patterns", () => {
+    refusedAll(
+      ["docs/+(a|b).md", "docs/[[:alpha:]].md", "docs/[z-a].md"],
+      (bad) => ({ include: ["ok/*.md", bad] }),
+      "include[2]",
+      `include[2] ${SYNTAX}`,
+    );
+    refusedAll(
+      ["*(a)", "?(a)", "+(a)", "@(a)", "x/!(a)"],
+      (bad) => ({ exclude: [bad] }),
+      "exclude[1]",
+      `exclude[1] ${SYNTAX}`,
+    );
+    refusedAll(
+      ["x/[z-a]", "[[:digit:]]", "a/@(b|c)"],
+      (bad) => ({
+        docTypes: { rules: [{ type: "A", include: ["ok/**", bad] }] },
+      }),
+      "docTypes.rules[1].include[2]",
+      `docTypes.rules[1].include[2] ${SYNTAX}`,
+    );
   });
-
-  it.each(["*(a)", "?(a)", "+(a)", "@(a)", "x/!(a)"])(
-    "rejects %s in exclude",
-    (bad) => {
-      const result = runWith({ exclude: [bad] }, { "exclude.0": 4 });
-      expect(only(result)).toEqual({
-        key: "exclude[1]",
-        line: 4,
-        message: `exclude[1] ${MESSAGE}`,
-      });
-      expect(result.config.exclude).toEqual([]);
-    },
-  );
-
-  it.each(["x/[z-a]", "[[:digit:]]", "a/@(b|c)"])(
-    "rejects %s in a rule's include",
-    (bad) => {
-      const result = runWith(
-        { docTypes: { rules: [{ type: "A", include: ["ok/**", bad] }] } },
-        { "docTypes.rules.0.include.1": 15 },
-      );
-      expect(only(result)).toEqual({
-        key: "docTypes.rules[1].include[2]",
-        line: 15,
-        message: `docTypes.rules[1].include[2] ${MESSAGE}`,
-      });
-      expect(result.config.docTypes).toEqual(DEFAULT_CONFIG.docTypes);
-    },
-  );
 
   it("reports every bad item", () => {
     const result = runWith({ include: ["+(a)", "ok", "[z-a]", "\\bad"] });
@@ -376,199 +337,143 @@ describe("unsupported pattern syntax", () => {
       "include[3]",
       "include[4]",
     ]);
-  });
-
-  it("keeps the older message for an invalid pattern", () => {
-    const result = runWith({ include: ["/+(a)"] });
-    expect(only(result).message).toBe(`include[1] ${GLOB_ITEM_TEXT}`);
-  });
-
-  it("accepts supported syntax", () => {
-    const include = ["{a,b}/**/*.md", "[a-c]?.md", "(a|b).md", "[a-]x"];
-    const result = runWith({ include });
-    expect(result.errors).toEqual([]);
-    expect(result.config.include).toEqual(include);
+    const mixed = runWith({ exclude: ["/a", "b", "!c"] });
+    expect(mixed.errors.map((issue) => issue.key)).toEqual([
+      "exclude[1]",
+      "exclude[3]",
+    ]);
   });
 });
 
 describe("docTypes", () => {
-  it("frontmatterKey", () => {
-    for (const ok of ["type", "_x", "a-b_9", "a".repeat(64)]) {
-      expect(
-        runWith({ docTypes: { frontmatterKey: ok } }).config.docTypes
-          .frontmatterKey,
-      ).toBe(ok);
-    }
-    for (const bad of ["", "9a", "a b", "a".repeat(65), 5]) {
-      const result = runWith(
-        { docTypes: { frontmatterKey: bad } },
-        { "docTypes.frontmatterKey": 14 },
-      );
-      expect(only(result)).toEqual({
-        key: "docTypes.frontmatterKey",
-        line: 14,
-        message:
-          "docTypes.frontmatterKey must be a frontmatter key name: letters, digits, `_` or `-`, starting with a letter or `_`, up to 64 characters.",
-      });
-      expect(result.config.docTypes.frontmatterKey).toBeUndefined();
-    }
-  });
+  const rule = { type: "A", include: ["a/**"] };
+  const withRules = (rules: unknown) => ({ docTypes: { rules } });
 
-  it("a non-map docTypes uses the defaults", () => {
-    for (const bad of ["x", 5, []]) {
-      const result = runWith({ docTypes: bad }, { docTypes: 10 });
-      expect(only(result)).toEqual({
-        key: "docTypes",
-        line: 10,
-        message: "docTypes must be a map of settings.",
-      });
-      expect(result.config.docTypes).toEqual(DEFAULT_CONFIG.docTypes);
+  it("accepts the frontmatter key, the rules and their include at the limits", () => {
+    for (const frontmatterKey of ["type", "_x", "a-b_9", "a".repeat(64)]) {
+      const { config } = runWith({ docTypes: { frontmatterKey } });
+      expect(config.docTypes.frontmatterKey).toBe(frontmatterKey);
     }
-  });
-
-  it("rules must be a list of at most 100", () => {
-    const result = runWith(
-      { docTypes: { rules: {} } },
-      { "docTypes.rules": 3 },
-    );
-    expect(only(result)).toEqual({
-      key: "docTypes.rules",
-      line: 3,
-      message: "docTypes.rules must be a list of rules.",
-    });
-    const rule = { type: "A", include: ["a/**"] };
     const hundred = Array.from({ length: 100 }, () => rule);
-    expect(
-      runWith({ docTypes: { rules: hundred } }).config.docTypes.rules,
-    ).toHaveLength(100);
-    const tooMany = runWith({ docTypes: { rules: [...hundred, rule] } });
-    expect(only(tooMany).message).toBe(
+    expect(runWith(withRules(hundred)).config.docTypes.rules).toHaveLength(100);
+    const fifty = withRules([{ type: "A", include: globs(50) }]);
+    expect(runWith(fifty).errors).toEqual([]);
+  });
+
+  it("refuses a bad frontmatterKey, docTypes or rules", () => {
+    refusedAll(
+      ["", "9a", "a b", "a".repeat(65), 5],
+      (frontmatterKey) => ({ docTypes: { frontmatterKey } }),
+      "docTypes.frontmatterKey",
+      "docTypes.frontmatterKey must be a frontmatter key name: letters, digits, `_` or `-`, starting with a letter or `_`, up to 64 characters.",
+    );
+    refusedAll(
+      ["x", 5, []],
+      (docTypes) => ({ docTypes }),
+      "docTypes",
+      "docTypes must be a map of settings.",
+    );
+    refusedAll(
+      [{}],
+      withRules,
+      "docTypes.rules",
+      "docTypes.rules must be a list of rules.",
+    );
+    refusedAll(
+      [Array.from({ length: 101 }, () => rule)],
+      withRules,
+      "docTypes.rules",
       "docTypes.rules must have from 0 to 100 rules.",
     );
-    expect(tooMany.config.docTypes.rules).toEqual([]);
   });
 
-  it("a rule that is not a map", () => {
-    const result = runWith(
-      { docTypes: { rules: [{ type: "A", include: ["a"] }, "oops"] } },
-      { "docTypes.rules.1": 20 },
+  it("refuses a rule that is not a map or misses a part", () => {
+    refusedAll(
+      ["oops", null],
+      (bad) => withRules([rule, bad]),
+      "docTypes.rules[2]",
+      "docTypes.rules[2] must be a map with type and include.",
     );
-    expect(only(result)).toEqual({
-      key: "docTypes.rules[2]",
-      line: 20,
-      message: "docTypes.rules[2] must be a map with type and include.",
-    });
-    expect(result.config.docTypes.rules).toEqual([]);
-  });
-
-  it("a rule with a missing type uses the line of the rule", () => {
-    const result = runWith(
-      { docTypes: { rules: [{ include: ["a"] }] } },
-      { "docTypes.rules.0": 7 },
+    refusedAll(
+      [{ include: ["a"] }, { type: null, include: ["a"] }],
+      (bad) => withRules([bad]),
+      "docTypes.rules[1]",
+      "docTypes.rules[1] needs a type.",
     );
-    expect(only(result)).toEqual({
-      key: "docTypes.rules[1]",
-      line: 7,
-      message: "docTypes.rules[1] needs a type.",
-    });
-    expect(result.config.docTypes.rules).toEqual([]);
-  });
-
-  it("a rule with a missing include uses the line of the rule", () => {
-    const result = runWith(
-      { docTypes: { rules: [{ type: "A" }] } },
-      { "docTypes.rules.0": 7 },
+    refusedAll(
+      [{ type: "A" }, { type: "A", include: null }],
+      (bad) => withRules([bad]),
+      "docTypes.rules[1]",
+      "docTypes.rules[1] needs an include list.",
     );
-    expect(only(result)).toEqual({
-      key: "docTypes.rules[1]",
-      line: 7,
-      message: "docTypes.rules[1] needs an include list.",
-    });
   });
 
-  it.each([[""], [" a"], ["a/b"], ["a".repeat(65)], [5]])(
-    "a rule with the bad type %j",
-    (bad) => {
-      const result = runWith(
-        { docTypes: { rules: [{ type: bad, include: ["a"] }] } },
-        { "docTypes.rules.0.type": 8 },
-      );
-      expect(only(result)).toEqual({
-        key: "docTypes.rules[1].type",
-        line: 8,
-        message:
-          "docTypes.rules[1].type must be a name of letters, digits, spaces, `_` or `-`, up to 64 characters.",
-      });
-    },
-  );
-
-  it("a rule with a bad include list", () => {
-    const empty = runWith(
-      { docTypes: { rules: [{ type: "A", include: [] }] } },
-      { "docTypes.rules.0.include": 9 },
+  it("refuses a bad type or include list in a rule", () => {
+    refusedAll(
+      ["", " a", "a/b", "a".repeat(65), 5],
+      (type) => withRules([{ type, include: ["a"] }]),
+      "docTypes.rules[1].type",
+      "docTypes.rules[1].type must be a name of letters, digits, spaces, `_` or `-`, up to 64 characters.",
     );
-    expect(only(empty)).toEqual({
-      key: "docTypes.rules[1].include",
-      line: 9,
-      message: "docTypes.rules[1].include must have from 1 to 50 patterns.",
-    });
-    expect(
-      runWith({ docTypes: { rules: [{ type: "A", include: globs(50) }] } })
-        .errors,
-    ).toEqual([]);
-    expect(
-      only(
-        runWith({ docTypes: { rules: [{ type: "A", include: globs(51) }] } }),
-      ).message,
-    ).toBe("docTypes.rules[1].include must have from 1 to 50 patterns.");
-    expect(
-      only(runWith({ docTypes: { rules: [{ type: "A", include: "a" }] } }))
-        .message,
-    ).toBe("docTypes.rules[1].include must be a list of file patterns.");
-  });
-
-  it("a bad glob inside a rule is keyed to the item", () => {
-    const result = runWith(
-      {
-        docTypes: {
-          rules: [
-            { type: "A", include: ["a"] },
-            { type: "B", include: ["ok", "/bad"] },
-          ],
-        },
-      },
-      { "docTypes.rules.1.include.1": 31 },
+    refusedAll(
+      [[], globs(51)],
+      (include) => withRules([{ type: "A", include }]),
+      "docTypes.rules[1].include",
+      "docTypes.rules[1].include must have from 1 to 50 patterns.",
     );
-    expect(only(result)).toEqual({
-      key: "docTypes.rules[2].include[2]",
-      line: 31,
-      message: `docTypes.rules[2].include[2] ${GLOB_ITEM_TEXT}`,
-    });
-    expect(result.config.docTypes.rules).toEqual([]);
+    refusedAll(
+      ["a"],
+      (include) => withRules([{ type: "A", include }]),
+      "docTypes.rules[1].include",
+      "docTypes.rules[1].include must be a list of file patterns.",
+    );
+    refusedAll(
+      ["/bad"],
+      (bad) => withRules([rule, { type: "B", include: ["ok", bad] }]),
+      "docTypes.rules[2].include[2]",
+      `docTypes.rules[2].include[2] ${GLOB_ITEM_TEXT}`,
+    );
   });
 
-  it("one bad rule makes the whole list []", () => {
+  it("keeps the frontmatterKey when one bad rule empties the list", () => {
     const result = runWith({
-      docTypes: {
-        frontmatterKey: "kind",
-        rules: [{ type: "A", include: ["a"] }, { type: "B" }],
-      },
+      docTypes: { frontmatterKey: "kind", rules: [rule, { type: "B" }] },
     });
     expect(result.errors).toHaveLength(1);
     expect(result.config.docTypes.rules).toEqual([]);
     expect(result.config.docTypes.frontmatterKey).toBe("kind");
   });
+
+  it("keeps the rules when the frontmatterKey is bad", () => {
+    const result = runWith({ docTypes: { frontmatterKey: "", rules: [rule] } });
+    expect(result.errors).toHaveLength(1);
+    expect(result.config.docTypes.rules).toEqual([rule]);
+  });
+
+  it("reports every problem of every rule", () => {
+    const result = runWith(withRules(["oops", { type: 5, include: ["/bad"] }]));
+    expect(result.errors.map((issue) => issue.key)).toEqual([
+      "docTypes.rules[1]",
+      "docTypes.rules[2].type",
+      "docTypes.rules[2].include[1]",
+    ]);
+  });
 });
 
 describe("tuning", () => {
-  it("a non-map tuning uses the defaults", () => {
-    const result = runWith({ tuning: 5 }, { tuning: 2 });
-    expect(only(result)).toEqual({
-      key: "tuning",
-      line: 2,
-      message: "tuning must be a map of settings.",
-    });
-    expect(result.config.tuning).toEqual(DEFAULT_CONFIG.tuning);
+  it("refuses a tuning or confidenceWeights that is not a map", () => {
+    refusedAll(
+      [5],
+      (tuning) => ({ tuning }),
+      "tuning",
+      "tuning must be a map of settings.",
+    );
+    refusedAll(
+      [[1]],
+      (confidenceWeights) => ({ tuning: { confidenceWeights } }),
+      "tuning.confidenceWeights",
+      "tuning.confidenceWeights must be a map of weights.",
+    );
   });
 
   const integers: readonly (readonly [string, number, number])[] = [
@@ -588,18 +493,12 @@ describe("tuning", () => {
         [name]: ok,
       });
     }
-    for (const bad of [min - 1, max + 1, 1.5, "2"]) {
-      const result = runWith(
-        { tuning: { [name]: bad } },
-        { [`tuning.${name}`]: 15 },
-      );
-      expect(only(result)).toEqual({
-        key: `tuning.${name}`,
-        line: 15,
-        message: `tuning.${name} must be a whole number from ${String(min)} to ${String(max)}.`,
-      });
-      expect(result.config.tuning).toEqual(DEFAULT_CONFIG.tuning);
-    }
+    refusedAll(
+      [min - 1, max + 1, 1.5, "2"],
+      (bad) => ({ tuning: { [name]: bad } }),
+      `tuning.${name}`,
+      `tuning.${name} must be a whole number from ${String(min)} to ${String(max)}.`,
+    );
   });
 
   it("fills partial weights from the defaults", () => {
@@ -613,65 +512,38 @@ describe("tuning", () => {
     });
   });
 
-  it("all zero weights is an error", () => {
-    const result = runWith(
-      {
-        tuning: {
-          confidenceWeights: { share: 0, docs: 0, recency: 0, history: 0 },
-        },
-      },
-      { "tuning.confidenceWeights": 18 },
+  it("refuses weights that are all zero", () => {
+    refusedAll(
+      [{ share: 0, docs: 0, recency: 0, history: 0 }],
+      (confidenceWeights) => ({ tuning: { confidenceWeights } }),
+      "tuning.confidenceWeights",
+      "tuning.confidenceWeights needs at least one weight above 0.",
     );
-    expect(only(result)).toEqual({
-      key: "tuning.confidenceWeights",
-      line: 18,
-      message: "tuning.confidenceWeights needs at least one weight above 0.",
-    });
-    expect(result.config.tuning.confidenceWeights).toEqual(
-      DEFAULT_CONFIG.tuning.confidenceWeights,
-    );
+    // Any one weight above 0 is enough.
+    const none = { share: 0, docs: 0, recency: 0, history: 0 };
+    for (const name of ["share", "docs", "recency", "history"]) {
+      const confidenceWeights = { ...none, [name]: 0.5 };
+      const { errors } = runWith({ tuning: { confidenceWeights } });
+      expect(errors, name).toEqual([]);
+    }
   });
 
-  it("a single zero weight is fine", () => {
-    const result = runWith({
-      tuning: { confidenceWeights: { share: 0, docs: 0, recency: 0.5 } },
-    });
-    // history keeps its default of 0.2, so the sum is above 0.
-    expect(result.errors).toEqual([]);
-  });
-
-  it.each([[1.5], [-0.1], ["1"], [NaN]])(
-    "a weight of %j is an error",
-    (bad) => {
-      const result = runWith(
-        { tuning: { confidenceWeights: { share: bad, docs: 0.5 } } },
-        { "tuning.confidenceWeights.share": 19 },
-      );
-      expect(only(result)).toEqual({
-        key: "tuning.confidenceWeights.share",
-        line: 19,
-        message: "tuning.confidenceWeights.share must be a number from 0 to 1.",
-      });
-      expect(result.config.tuning.confidenceWeights).toEqual({
-        share: 0.4,
-        docs: 0.5,
-        recency: 0.2,
-        history: 0.2,
-      });
-    },
-  );
-
-  it("a non-map confidenceWeights uses the default weights", () => {
-    const result = runWith(
-      { tuning: { confidenceWeights: [1] } },
-      { "tuning.confidenceWeights": 17 },
-    );
-    expect(only(result)).toEqual({
-      key: "tuning.confidenceWeights",
-      line: 17,
-      message: "tuning.confidenceWeights must be a map of weights.",
-    });
-    expect(result.config.tuning).toEqual(DEFAULT_CONFIG.tuning);
+  it("refuses one bad weight and keeps the others", () => {
+    const good = { share: 0.9, docs: 0.5, recency: 0.6, history: 0.7 };
+    const defaults = { share: 0.4, docs: 0.2, recency: 0.2, history: 0.2 };
+    for (const name of ["share", "docs", "recency", "history"] as const) {
+      for (const bad of [1.01, -0.1, "1", NaN]) {
+        const config = refused(
+          { tuning: { confidenceWeights: { ...good, [name]: bad } } },
+          `tuning.confidenceWeights.${name}`,
+          `tuning.confidenceWeights.${name} must be a number from 0 to 1.`,
+        );
+        expect(config.tuning.confidenceWeights).toEqual({
+          ...good,
+          [name]: defaults[name],
+        });
+      }
+    }
   });
 });
 
@@ -928,44 +800,36 @@ describe("safety", () => {
 });
 
 describe("null means not set", () => {
-  it("top-level keys give their defaults with no issues", () => {
-    const result = runWith({
-      prodBranch: null,
-      threshold: null,
-      minDocs: null,
-      maxFileSize: null,
-      include: null,
-      exclude: null,
-      defaultExcludes: null,
-      docTypes: null,
-      tuning: null,
-    });
-    expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([]);
-    expect(result.config).toEqual(DEFAULT_CONFIG);
-  });
-
-  it("docTypes keys give their defaults", () => {
-    const result = runWith({
-      docTypes: { frontmatterKey: null, rules: null },
-    });
-    expect(result.errors).toEqual([]);
-    expect(result.config.docTypes).toEqual(DEFAULT_CONFIG.docTypes);
-  });
-
-  it("tuning keys give their defaults", () => {
-    const result = runWith({
-      tuning: {
-        docTypeMinDocs: null,
-        confidenceWeights: null,
-        historyMaxCommits: null,
+  it("gives the defaults with no issues", () => {
+    for (const extra of [
+      {
+        prodBranch: null,
+        threshold: null,
+        minDocs: null,
+        maxFileSize: null,
+        include: null,
+        exclude: null,
+        defaultExcludes: null,
+        docTypes: null,
+        tuning: null,
       },
-    });
-    expect(result.errors).toEqual([]);
-    expect(result.config.tuning).toEqual(DEFAULT_CONFIG.tuning);
+      { docTypes: { frontmatterKey: null, rules: null } },
+      {
+        tuning: {
+          docTypeMinDocs: null,
+          confidenceWeights: null,
+          historyMaxCommits: null,
+        },
+      },
+    ]) {
+      const result = runWith(extra);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(result.config).toEqual(DEFAULT_CONFIG);
+    }
   });
 
-  it("a null weight gives its default", () => {
+  it("gives a null weight its default", () => {
     const result = runWith({
       tuning: { confidenceWeights: { share: null, docs: 0.5 } },
     });
@@ -978,37 +842,7 @@ describe("null means not set", () => {
     });
   });
 
-  it("version null gives the version warning, not an error", () => {
-    const result = run({ version: null });
-    expect(result.errors).toEqual([]);
-    expect(result.fileVersion).toBeUndefined();
-    expect(result.warnings).toEqual([
-      { key: "version", line: undefined, message: VERSION_WARNING },
-    ]);
-  });
-
-  it("a rule with a null type or include is missing it", () => {
-    const noType = runWith(
-      { docTypes: { rules: [{ type: null, include: ["a"] }] } },
-      { "docTypes.rules.0": 7 },
-    );
-    expect(only(noType)).toEqual({
-      key: "docTypes.rules[1]",
-      line: 7,
-      message: "docTypes.rules[1] needs a type.",
-    });
-    const noInclude = runWith({
-      docTypes: { rules: [{ type: "A", include: null }] },
-    });
-    expect(only(noInclude).message).toBe(
-      "docTypes.rules[1] needs an include list.",
-    );
-  });
-
-  it("null inside a list is still invalid", () => {
-    expect(only(runWith({ include: [null] })).key).toBe("include[1]");
-    expect(only(runWith({ docTypes: { rules: [null] } })).message).toBe(
-      "docTypes.rules[1] must be a map with type and include.",
-    );
+  it("is still invalid inside a list", () => {
+    expect(runWith({ include: [null] }).errors[0]?.key).toBe("include[1]");
   });
 });
