@@ -1,0 +1,127 @@
+---
+// One footer for every page: the front page and each Starlight page.
+const repo = "https://github.com/tulis-app/tulis";
+const links = [
+  { text: "Tulis", href: "/" },
+  { text: "Tulis Academy", href: "/academy/" },
+  { text: "GitHub", href: "https://github.com/tulis-app" },
+  { text: "Privacy", href: `${repo}/blob/main/PRIVACY.md` },
+  { text: "Licence", href: `${repo}/blob/main/LICENSE` },
+];
+
+// The quill from the logo, drawn with the letters of "tulis".
+const quill = `                                  tul
+                           istulistul
+                      istulistulistul
+                   istulistulistulis
+                tulistulistulistuli
+              stulistu listulistul
+            istulis  tulistuli
+           stuli   stulistulist
+          ulis   tulistulistul
+         istu  listulistulis
+        tul  istulistulist
+        ul  istulistu
+       listulistuli
+      stulist
+      ulis
+     tul
+    is
+   t
+  u`;
+---
+
+<footer class="site-footer">
+  <div class="site-footer-wrap">
+    <div>
+      <nav aria-label="Footer">
+        {links.map(({ text, href }) => <a href={href}>{text}</a>)}
+      </nav>
+      <p>
+        <a href={`${repo}/blob/main/docs/LICENSE`}>Tulis Academy is licensed under CC BY 4.0.</a>
+      </p>
+      <p>The rest of this website: © 2026 Khairul Hafis. All rights reserved.</p>
+      <p>This site is hosted on GitHub Pages, which logs visitors' IP addresses.</p>
+    </div>
+    <pre role="img" aria-label="A quill drawn with the letters of the word tulis">{quill}</pre>
+  </div>
+</footer>
+
+<style>
+  /* Everything is set here, so the footer looks the same on every page. */
+  .site-footer {
+    /* The space below keeps the Back to top button off the text. */
+    padding-block: 48px calc(88px + env(safe-area-inset-bottom));
+    font:
+      calc(0.95 * var(--root-size)) / 1.6 "Inter Variable",
+      system-ui,
+      sans-serif;
+    color: var(--soft);
+    -webkit-font-smoothing: auto;
+  }
+
+  div,
+  nav,
+  p,
+  a,
+  pre {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .site-footer-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 28px 48px;
+    max-width: var(--wide);
+    margin-inline: auto;
+    padding-inline: var(--gut);
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin-bottom: 8px;
+  }
+
+  nav a {
+    padding-block: 10px;
+  }
+
+  /* On phones the five links fit on one line. */
+  @media (max-width: 699px) {
+    nav {
+      column-gap: 12px;
+    }
+  }
+
+  p + p {
+    margin-top: 4px;
+  }
+
+  a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+
+  a:hover {
+    color: var(--redtext);
+  }
+
+  a:focus-visible {
+    outline: 3px solid var(--redtext);
+    outline-offset: 3px;
+  }
+
+  pre {
+    font:
+      500 11px/1.15 "JetBrains Mono Variable",
+      monospace;
+    color: var(--brown);
+  }
+</style>

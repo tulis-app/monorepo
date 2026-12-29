@@ -1,0 +1,18 @@
+/*
+ * Colours and measures shared by the front page and Tulis Academy. light-dark()
+ * picks a colour from the page's colour scheme: light first, then dark.
+ */
+:root {
+  --paper: light-dark(#fff, #202221);
+  --ink: light-dark(#1e1e1e, #f6f1ea);
+  --soft: light-dark(#59524c, #c9c0b6);
+  --rule: light-dark(#d9d3cb, #4a4743);
+  --red: #c43b35;
+  --redtext: light-dark(#b5322d, #f0948d);
+  --brown: light-dark(#705145, #b89273);
+  --serif: "Newsreader Variable", Georgia, serif;
+  /* The front page's text size, which the footer keeps on every page. */
+  --root-size: clamp(16px, 0.72vw + 6.5px, 20px);
+  --gut: clamp(20px, 5vw, 72px);
+  --wide: min(100vw, 1560px);
+}

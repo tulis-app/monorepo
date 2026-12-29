@@ -1,0 +1,15 @@
+---
+// Starlight's frame, with the site footer after the page. There it spans the
+// whole width beside the side menu, under the text and "On this page".
+import Default from "@astrojs/starlight/components/PageFrame.astro";
+import BackToTop from "./BackToTop.astro";
+import SiteFooter from "./SiteFooter.astro";
+---
+
+<Default>
+  <slot name="header" slot="header" />
+  <slot name="sidebar" slot="sidebar" />
+  <slot />
+  <SiteFooter />
+  <BackToTop />
+</Default>
