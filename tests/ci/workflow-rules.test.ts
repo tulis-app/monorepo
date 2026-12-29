@@ -77,6 +77,9 @@ describe("findUnpinnedActions", () => {
       `uses: actions/checkout@${"g".repeat(40)}`,
       "uses: ./local-action",
       "uses: docker://alpine:3",
+      '- "uses": actions/checkout@v7',
+      "'uses' : actions/checkout@v7",
+      "steps: [{ name: a, uses: actions/checkout@v7 }]",
       `uses: "actions/checkout@${SHA}`,
     ];
     const found = bad.map((text, at) => ({ line: at + 1, text }));
