@@ -1,4 +1,4 @@
-import { bestTime, expectLinearTime } from "@tulis/testkit";
+import { bestTime, expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import {
   buildTemplateWordIndex,

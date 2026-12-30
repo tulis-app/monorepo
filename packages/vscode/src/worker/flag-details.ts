@@ -17,7 +17,7 @@ import {
   type TemplateRewrite,
   groupForDimension,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import {
   MAX_COUNTS,
   MAX_EDITS,

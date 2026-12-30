@@ -41,7 +41,7 @@ const SHARED: BuildOptions & { metafile: true } = {
   metafile: true,
   logLevel: "warning",
   // The engine is packed from its source, so a stale build can't slip in.
-  alias: { "@tulis/pena": join(PENA, "src", "index.ts") },
+  alias: { "@tulis-app/pena": join(PENA, "src", "index.ts") },
 };
 
 export async function bundleExtension(

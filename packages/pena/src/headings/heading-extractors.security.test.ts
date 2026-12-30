@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectFasterThan } from "@tulis/testkit";
+import { expectFasterThan } from "@tulis-app/testkit";
 import { createExtractorRegistry } from "../extract/registry.js";
 import { runExtractors } from "../extract/run-extractors.js";
 import { prepareDoc } from "../prepare/prepare-doc.js";

@@ -36,13 +36,13 @@ import {
   resolveProdRef,
   runHistoryPass,
   type GitRunner,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import {
   cloneTestRepo,
   createTestRepo,
   isGitAtLeast,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { notGitRepoMessage } from "./messages.js";
 import { runCli } from "./run-cli.js";

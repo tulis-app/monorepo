@@ -5,7 +5,7 @@ import {
   expectLinearTime,
   repeatToSize,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG, DEFAULT_EXCLUDES } from "../config/config-defaults.js";
 import { findGit, type GitExecutable } from "../git/find-git.js";

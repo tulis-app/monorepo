@@ -1,4 +1,8 @@
-import { toSafeText, type PendingGroup, type VariantGroup } from "@tulis/pena";
+import {
+  toSafeText,
+  type PendingGroup,
+  type VariantGroup,
+} from "@tulis-app/pena";
 import { formatCount, formatPlural, shortCommit } from "./format.js";
 import {
   columnLines,

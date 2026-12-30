@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { createGitRunner } from "../corpora/fetch-corpus.ts";
 import { DEMO_PAGE_PATH, prepareDemoRepo } from "./demo-repo.ts";

@@ -5,7 +5,7 @@ import {
   loadDecisions,
   localDay,
   sumDismissals,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import {
   dismissNoWriterNameMessage,
   dismissNotSavedMessage,

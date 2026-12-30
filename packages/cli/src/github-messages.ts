@@ -7,7 +7,7 @@ import {
   checkUsedInMessage,
   plainCheckName,
   safeValueText,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { checkSummaryMessage, safePath } from "./messages.js";
 
 const REWRITE_OPTIONS = { maxLength: 300 };

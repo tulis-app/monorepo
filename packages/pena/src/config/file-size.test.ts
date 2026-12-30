@@ -1,4 +1,4 @@
-import { expectFasterThan } from "@tulis/testkit";
+import { expectFasterThan } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MAX_FILE_SIZE,

@@ -3,7 +3,7 @@ import {
   fixDiffHunks,
   planPageFixes,
   writePageFile,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import {
   fixChangedMessage,
   fixDiffLines,

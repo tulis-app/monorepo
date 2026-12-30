@@ -2,7 +2,11 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import {
   afterAll,
   afterEach,

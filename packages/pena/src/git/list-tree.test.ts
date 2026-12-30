@@ -1,6 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { findGit, type GitExecutable } from "./find-git.js";
 import { createGitRunner } from "./git-runner.js";

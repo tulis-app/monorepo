@@ -6,7 +6,7 @@ import {
   type RepoCount,
   type Review,
   type ReviewCandidate,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 
 export interface DiscoverFieldsInput {
   /** The review file as typed. */

@@ -1,4 +1,4 @@
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { Worker } from "node:worker_threads";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../config/config-defaults.js";

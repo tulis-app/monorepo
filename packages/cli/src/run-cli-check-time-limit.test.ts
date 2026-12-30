@@ -1,5 +1,5 @@
-import type * as PenaModule from "@tulis/pena";
-import type { TestRepo } from "@tulis/testkit";
+import type * as PenaModule from "@tulis-app/pena";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, FIX_PAGE, repoForFix } from "./test-support.js";

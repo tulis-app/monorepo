@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { prepareDoc, type PreparedSentence } from "../prepare/prepare-doc.js";
 import { createTermMatcher, type TermEntry } from "./term-matcher.js";
 import { termKey } from "./term-key.js";

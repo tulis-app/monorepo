@@ -2,7 +2,7 @@
  * How a value from the repo or the command line goes into a command that Tulis
  * prints for the writer to copy.
  */
-import { toSafeText } from "@tulis/pena";
+import { toSafeText } from "@tulis-app/pena";
 
 /** A value that can be typed in a shell command without quotes. */
 const PLAIN_ARGUMENT = /^[A-Za-z0-9._/-]*$/;

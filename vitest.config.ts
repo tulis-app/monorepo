@@ -5,10 +5,10 @@ export default defineConfig({
   resolve: {
     alias: {
       // Use the packages' source so tests pass without a prior build.
-      "@tulis/pena": fileURLToPath(
+      "@tulis-app/pena": fileURLToPath(
         new URL("./packages/pena/src/index.ts", import.meta.url),
       ),
-      "@tulis/testkit": fileURLToPath(
+      "@tulis-app/testkit": fileURLToPath(
         new URL("./packages/testkit/src/index.ts", import.meta.url),
       ),
       // VS Code provides "vscode" only inside its own window.

@@ -5,7 +5,7 @@ import type {
   IndexedDoc,
   IndexWarning,
   PendingGroups,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { swapEvidenceFields } from "./swap-json.js";
 
 /** How the history read ended. A failure's message is the one the text shows. */

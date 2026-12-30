@@ -10,7 +10,7 @@ import {
   type TeamVariants,
   type TulisConfig,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { CliIo } from "./cli-io.js";
 import {
   MissingFolderError,

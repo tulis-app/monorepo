@@ -3,7 +3,7 @@ import {
   expectFasterThan,
   expectLinearTime,
   repeatToSize,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { createProductNameMatcher, findProductNames } from "./product-names.js";
 
 const KB = 1024;

@@ -1,4 +1,4 @@
-import type { IndexProgress } from "@tulis/pena";
+import type { IndexProgress } from "@tulis-app/pena";
 import type { CliStream } from "./cli-io.js";
 import { historyStatusMessage, progressMessage } from "./messages.js";
 

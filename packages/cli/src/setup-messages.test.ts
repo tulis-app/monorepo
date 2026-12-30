@@ -1,4 +1,4 @@
-import type { DetectedSetup } from "@tulis/pena";
+import type { DetectedSetup } from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import {
   cleanedMessage,

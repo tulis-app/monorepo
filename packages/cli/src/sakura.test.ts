@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "./run-cli.js";
 import { sakuraText } from "./sakura.js";

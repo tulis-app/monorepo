@@ -4,8 +4,8 @@ import {
   buildIndex,
   createHouseStyleReport,
   renderReportMarkdown,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
   FakeDocument,

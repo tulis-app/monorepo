@@ -1,4 +1,8 @@
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createCacheKey } from "../cache/cache-key.js";
 import { findCacheLocation } from "../cache/cache-location.js";

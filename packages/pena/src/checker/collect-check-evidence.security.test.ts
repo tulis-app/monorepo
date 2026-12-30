@@ -1,4 +1,4 @@
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG } from "../config/config-defaults.js";
 import type { VariantGroup } from "../config/variants-types.js";

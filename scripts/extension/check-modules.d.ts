@@ -1,6 +1,6 @@
 // Names the check's build swaps for the built files' addresses.
 declare module "tulis:engine" {
-  export * from "@tulis/pena";
+  export * from "@tulis-app/pena";
 }
 
 declare module "tulis:starter" {

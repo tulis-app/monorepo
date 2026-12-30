@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { build, type Plugin } from "esbuild";
 import { bundleExtension, REPO_ROOT } from "./bundle.ts";
 import type { ClickSettings } from "./check-click-window.ts";

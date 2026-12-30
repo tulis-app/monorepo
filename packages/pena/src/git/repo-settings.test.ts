@@ -1,6 +1,10 @@
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createTestRepo, isGitAtLeast, type TestRepo } from "@tulis/testkit";
+import {
+  createTestRepo,
+  isGitAtLeast,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findCacheLocation } from "../cache/cache-location.js";
 import { detectSetup } from "../setup/detect-setup.js";

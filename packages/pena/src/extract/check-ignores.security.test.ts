@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import type { IgnoredRange } from "../markdown/ignored-ranges.js";
 import { dropIgnoredObservations } from "./check-ignores.js";

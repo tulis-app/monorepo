@@ -15,8 +15,8 @@ These steps rebuild the same 600 flags on your machine and score them with our a
 1. Get Tulis and build it:
 
    ```sh
-   git clone https://github.com/tulis-app/tulis.git
-   cd tulis
+   git clone https://github.com/tulis-app/monorepo.git
+   cd monorepo
    pnpm install
    pnpm typecheck
    ```
@@ -27,7 +27,7 @@ These steps rebuild the same 600 flags on your machine and score them with our a
    pnpm corpora
    ```
 
-3. Make the sample. It holds text from the docs, so it must go outside the Tulis folder:
+3. Make the sample. It holds text from the docs, so it must go outside the `monorepo` folder:
 
    ```sh
    pnpm precision:sample ../precision-sample.yaml
@@ -56,7 +56,7 @@ The score also breaks the number down by how sure Tulis was, by doc set and by c
 
 ## Watch it run on GitHub
 
-The same steps run on GitHub's own machines in the "Precision rerun" job, started by hand. Anyone can [see the runs](https://github.com/tulis-app/tulis/actions/workflows/precision.yml) and whether each one passed. The full logs need a free GitHub account. Each run fails if its score differs from the one above. The job reuses a saved copy of the six doc sets, made earlier on GitHub's machines, and every run still checks the exact version of each. To run it yourself without downloading anything:
+The same steps run on GitHub's own machines in the "Precision rerun" job, started by hand. Anyone can [see the runs](https://github.com/tulis-app/monorepo/actions/workflows/precision.yml) and whether each one passed. The full logs need a free GitHub account. Each run fails if its score differs from the one above. The job reuses a saved copy of the six doc sets, made earlier on GitHub's machines, and every run still checks the exact version of each. To run it yourself without downloading anything:
 
 1. Fork the repo on GitHub.
 2. Open the Actions tab of your fork and turn on workflows.

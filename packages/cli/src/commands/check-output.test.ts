@@ -7,7 +7,7 @@ import type {
   ReportDimension,
   ReportValue,
   UndecidedCheck,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import { styleFor } from "../style.js";

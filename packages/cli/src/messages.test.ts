@@ -13,7 +13,7 @@ import {
   type ProdRef,
   type ReportDimension,
   type UndecidedCheck,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { errorMessage } from "./error-message.js";
 import {

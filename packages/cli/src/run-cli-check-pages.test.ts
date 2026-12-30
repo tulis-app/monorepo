@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cloneTestRepo, type TestRepo, repoTemplate } from "@tulis/testkit";
-import type * as Pena from "@tulis/pena";
+import { cloneTestRepo, type TestRepo, repoTemplate } from "@tulis-app/testkit";
+import type * as Pena from "@tulis-app/pena";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import {
@@ -44,7 +44,7 @@ vi.mock("../../pena/src/checker/prod-copy.js", async (importOriginal) => {
         : actual.loadProdCopy(options),
   };
 });
-vi.mock("@tulis/pena", async (importOriginal) => {
+vi.mock("@tulis-app/pena", async (importOriginal) => {
   const actual = await importOriginal<typeof Pena>();
   return {
     ...actual,

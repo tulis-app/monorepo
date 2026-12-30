@@ -1,8 +1,8 @@
-import { repoTemplate } from "@tulis/testkit";
+import { repoTemplate } from "@tulis-app/testkit";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { runCli } from "./run-cli.js";
 import {
   capture,
@@ -24,8 +24,8 @@ const hook: {
   plans: number;
 } = vi.hoisted(() => ({ beforeSave: undefined, result: undefined, plans: 0 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...actual,
     planPageFixes: (

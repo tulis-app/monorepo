@@ -1,5 +1,5 @@
 /** The JSON form of the swaps found in the history, shared by commands. */
-import type { SwapEvidence } from "@tulis/pena";
+import type { SwapEvidence } from "@tulis-app/pena";
 
 /** ISO 8601 in UTC, or null for a time no date can hold. */
 function isoDate(unixSeconds: number): string | null {

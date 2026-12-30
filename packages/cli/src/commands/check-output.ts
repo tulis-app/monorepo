@@ -14,7 +14,7 @@ import {
   type FixItem,
   type PageRange,
   type UndecidedCheck,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type {
   CheckReport,
   CheckRun,

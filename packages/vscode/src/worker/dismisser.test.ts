@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { readStats } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { readStats } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDismisser, type Dismisser } from "./dismisser.js";
 import { allTurnsDone, makeTurns } from "../test-support/turns.js";
@@ -21,8 +21,8 @@ const control = vi.hoisted(
   }),
 );
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     // Slow enough that two saves would overlap if nothing held one back.

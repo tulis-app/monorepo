@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { preparedDoc } from "../test-support/prepared-doc.js";
 import { countSpellings } from "./count-spellings.js";

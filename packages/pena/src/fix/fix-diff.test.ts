@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { diffArrays } from "diff";
 import { describe, expect, it } from "vitest";
 import { MAX_EDIT_LENGTH } from "../checker/changed-lines.js";

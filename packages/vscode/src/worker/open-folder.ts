@@ -18,7 +18,7 @@ import {
   type PageCheckRepo,
   type TeamVariants,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { isBranch, isLine, isTeamFileName } from "./message-parts.js";
 import {
   isErrorName,

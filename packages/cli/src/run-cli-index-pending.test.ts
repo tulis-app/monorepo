@@ -14,8 +14,8 @@ import {
   readPendingGroups,
   resolveVariantGroups,
   type PendingGroups,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, COMMIT_DATE } from "./test-support.js";
@@ -24,8 +24,8 @@ const stub: { failWith: unknown } = vi.hoisted(() => ({
   failWith: undefined,
 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...actual,
     updatePendingGroups: (

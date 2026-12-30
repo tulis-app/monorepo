@@ -6,7 +6,7 @@ import {
   NoProdRefError,
   TeamFileUseError,
   UnclearProdBranchError,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { CheckFileError } from "./commands/check-result.js";
 import { DiscoverReviewFileError } from "./commands/discover-errors.js";
 import {

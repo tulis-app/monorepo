@@ -8,7 +8,7 @@ import {
   createTestRepo,
   type TestRepo,
   isGitAtLeast,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { findGit, type GitExecutable } from "./find-git.js";
 import { buildGitEnv } from "./git-env.js";

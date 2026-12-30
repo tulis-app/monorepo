@@ -1,4 +1,4 @@
-import { bestTime, expectLinearTime } from "@tulis/testkit";
+import { bestTime, expectLinearTime } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PREPARE_TIME_LIMIT_MS } from "../prepare/doc-preparer.js";
 import { findPairsOnPage } from "./pairs-on-page.js";

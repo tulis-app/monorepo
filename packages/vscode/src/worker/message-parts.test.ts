@@ -1,4 +1,4 @@
-import { isValidBranchName } from "@tulis/pena";
+import { isValidBranchName } from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { isBranch, parseFailed } from "./message-parts.js";
 

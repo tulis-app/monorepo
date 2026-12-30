@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectFasterThan, expectLinearTime } from "@tulis/testkit";
+import { expectFasterThan, expectLinearTime } from "@tulis-app/testkit";
 import { MaskedTextBuilder } from "../markdown/masked-text.js";
 import { tagSentence } from "./tag-tokens.js";
 import { tokenizeSentence, type Token } from "./tokens.js";

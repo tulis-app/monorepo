@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CacheError } from "../cache/cache-error.js";
 import { DEFAULT_CONFIG } from "../config/config-defaults.js";

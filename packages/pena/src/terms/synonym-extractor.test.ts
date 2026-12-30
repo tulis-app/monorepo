@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it, vi } from "vitest";
 import type { VariantGroup } from "../config/variants-types.js";
 import { createExtractorRegistry } from "../extract/registry.js";

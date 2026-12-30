@@ -20,7 +20,7 @@ import {
   type ProdRef,
   type TeamFileUseError,
   type UndecidedCheck,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { commandArgument } from "./command-argument.js";
 import type {
   CheckFileProblem,
@@ -44,7 +44,7 @@ export {
   unmatchedDisabledMessage,
   unusedPreferenceMessage,
   wholePageFallbackMessage,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 
 export const REF_OPTIONS = { maxLength: 300 };
 

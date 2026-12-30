@@ -1,6 +1,6 @@
 // Lists a repo's branches, and saves the one the writer picks as the team's
 // main branch. Runs in the worker.
-import { listBranches, resolveProdRef, setProdBranch } from "@tulis/pena";
+import { listBranches, resolveProdRef, setProdBranch } from "@tulis-app/pena";
 import { SAVES_KEY, type FolderTurns } from "./folder-turns.js";
 import type { WorkerSetup } from "./messages.js";
 import { failed, failureFor, findRepo } from "./open-folder.js";

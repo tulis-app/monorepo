@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectFasterThan } from "@tulis/testkit";
+import { expectFasterThan } from "@tulis-app/testkit";
 import { DEFAULT_MAX_FILE_SIZE } from "../config/file-size.js";
 import type { GitRunner } from "../git/git-runner.js";
 import { SafePathError } from "../paths/safe-path.js";

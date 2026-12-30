@@ -7,8 +7,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
-import type * as Pena from "@tulis/pena";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
+import type * as Pena from "@tulis-app/pena";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, repoForCheck } from "./test-support.js";
@@ -16,7 +20,7 @@ import { readCliVersion } from "./version.js";
 
 // Finding the newest examples has 200 ms by default. A slow machine would then
 // get a warning and other examples, so these exact outputs give it longer.
-vi.mock("@tulis/pena", async (importOriginal) => {
+vi.mock("@tulis-app/pena", async (importOriginal) => {
   const actual = await importOriginal<typeof Pena>();
   return {
     ...actual,

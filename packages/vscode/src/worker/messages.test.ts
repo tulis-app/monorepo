@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { makeFlag } from "../test-support/flags.js";
 import { acceptedBreaks } from "../panel/test-support/refused-fields.js";

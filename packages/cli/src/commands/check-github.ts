@@ -4,7 +4,7 @@
  * on the pull request, then a plain summary line.
  * The wording lives in `github-messages.ts`.
  */
-import { toSafeText } from "@tulis/pena";
+import { toSafeText } from "@tulis-app/pena";
 import {
   GITHUB_SKIPPED_TITLE,
   githubCheckMessage,

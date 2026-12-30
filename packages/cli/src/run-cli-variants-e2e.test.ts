@@ -5,8 +5,8 @@ import {
   findCacheLocation,
   findGit,
   readSavedPendingGroups,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CliIo, CliPrompt } from "./cli-io.js";
 import { runCli } from "./run-cli.js";

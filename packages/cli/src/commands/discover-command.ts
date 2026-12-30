@@ -16,7 +16,7 @@ import {
   type CollectedRepo,
   type ExampleRef,
   type ReviewDecisions,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { MissingFolderError } from "../error-message.js";
 import { FAILED_EXIT_CODE, failWithJson, printJson } from "../json-output.js";
 import {

@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createGitRunner } from "../corpora/fetch-corpus.ts";
 import {

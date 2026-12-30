@@ -2,7 +2,7 @@
  * The wording of `tulis fix`. Every value that came from the repo goes
  * through `toSafeText`, so a page can't send terminal codes to the writer.
  */
-import { toSafeText, type FixHunk } from "@tulis/pena";
+import { toSafeText, type FixHunk } from "@tulis-app/pena";
 import { commandArgument } from "./command-argument.js";
 import { formatPlural } from "./format.js";
 import { labelledLines } from "./layout.js";

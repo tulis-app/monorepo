@@ -1,5 +1,5 @@
 // Deletes a folder's saved cache. Runs in the worker.
-import { clearSavedData, findCacheLocation } from "@tulis/pena";
+import { clearSavedData, findCacheLocation } from "@tulis-app/pena";
 import type { FolderLearning } from "./folder-learning.js";
 import type { ExclusiveTurns } from "./folder-turns.js";
 import type { ClearOutcome, WorkerSetup } from "./messages.js";

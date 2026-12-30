@@ -1,8 +1,8 @@
-import { repoTemplate } from "@tulis/testkit";
+import { repoTemplate } from "@tulis-app/testkit";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { runCli } from "./run-cli.js";
 import {
   firstPage,

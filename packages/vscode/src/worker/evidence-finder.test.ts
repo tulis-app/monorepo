@@ -17,8 +17,8 @@ import {
   type CheckFlag,
   type EvidenceLine,
   type TemplateRewrite,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import {
   afterAll,
   afterEach,
@@ -45,7 +45,7 @@ import { openFolder } from "./open-folder.js";
 import { createPageChecker } from "./page-checker.js";
 
 type Found = Awaited<
-  ReturnType<typeof import("@tulis/pena").collectFlagEvidence>
+  ReturnType<typeof import("@tulis-app/pena").collectFlagEvidence>
 >;
 
 /** Records the work on the folder, and can hold it or change what it gives. */
@@ -58,8 +58,8 @@ const control = vi.hoisted(
   } => ({ events: [], hold: undefined, fail: undefined, found: undefined }),
 );
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     buildIndex: async (

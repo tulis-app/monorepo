@@ -1,4 +1,4 @@
-import { DISMISSALS_TO_HIDE } from "@tulis/pena";
+import { DISMISSALS_TO_HIDE } from "@tulis-app/pena";
 import {
   Command,
   CommanderError,

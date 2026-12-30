@@ -46,8 +46,8 @@ import {
   toConfirmedGroup,
   type FixEdit,
   type SourceRange,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, COMMIT_DATE, savePendingList, NOW } from "./test-support.js";

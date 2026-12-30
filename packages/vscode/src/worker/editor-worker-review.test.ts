@@ -4,8 +4,8 @@
 import { EventEmitter } from "node:events";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { readStats, type LocalStats } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { readStats, type LocalStats } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import {
   afterAll,
   afterEach,

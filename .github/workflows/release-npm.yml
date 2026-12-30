@@ -1,0 +1,86 @@
+name: Release to npm
+
+# Only a person can start this, with "Run workflow" on main. No push, pull
+# request or schedule releases anything.
+#
+# Nothing is public when the run ends: both packages wait on npm as staged
+# releases. A maintainer then approves them on npmjs.com, the engine
+# (@tulis-app/pena) first and the command (@tulis-app/cli) after it, since the
+# command needs that version of the engine.
+#
+# Both packages must already exist on npm: a new one can't start as a staged
+# release. If a run fails after it staged the engine, reject that release on
+# npmjs.com before the next run, because npm refuses the same version twice.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time. A running one finishes before the next starts.
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
+# tests/ci/workflow-rules.ts holds this file line by line: change both together.
+# npm trusts this file name and the "npm" environment, so no npm secret exists
+# and none may be added.
+jobs:
+  build:
+    name: Build and check the packages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node (version from .node-version)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Type check (also builds the packages)
+        run: pnpm typecheck
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
+      - name: Pack and check the packages
+        run: pnpm check:packages --out "$RUNNER_TEMP/packages"
+      - name: Keep the checked packages for release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job with the identity npm trusts. It checks out nothing, so no
+  # code from the repo runs beside that identity.
+  publish:
+    name: Stage the release on npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    environment: npm
+    steps:
+      - name: Fetch the checked packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+      # This Node brings an npm that can stage a release (11.15 or later).
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - name: Stage the engine
+        run: npm stage publish ./pena.tgz --ignore-scripts --access public
+      - name: Stage the command
+        run: npm stage publish ./cli.tgz --ignore-scripts --access public

@@ -1,7 +1,7 @@
-import { repoTemplate } from "@tulis/testkit";
+import { repoTemplate } from "@tulis-app/testkit";
 import { stripVTControlCharacters } from "node:util";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { runCli } from "./run-cli.js";
 import {
   capture,

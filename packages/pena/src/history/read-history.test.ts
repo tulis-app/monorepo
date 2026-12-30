@@ -3,7 +3,7 @@ import {
   cloneTestRepo,
   type TestRepo,
   isGitAtLeast,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

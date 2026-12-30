@@ -5,8 +5,8 @@ import {
   findGit,
   createGitRunner,
   readStats,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allTurnsDone, makeTurns } from "../test-support/turns.js";
 import {
@@ -18,8 +18,8 @@ import { createPairAnswerer } from "./pair-answerer.js";
 
 const control = vi.hoisted(() => ({ rejectedMeanwhile: false }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     addRejectedGroup: async (

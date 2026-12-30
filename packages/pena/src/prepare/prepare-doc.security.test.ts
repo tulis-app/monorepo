@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectFasterThan, expectLinearTime } from "@tulis/testkit";
+import { expectFasterThan, expectLinearTime } from "@tulis-app/testkit";
 import { findHugoCodeRanges } from "../markdown/hugo-code-ranges.js";
 import { prepareDoc } from "./prepare-doc.js";
 import { preparedDoc } from "../test-support/prepared-doc.js";

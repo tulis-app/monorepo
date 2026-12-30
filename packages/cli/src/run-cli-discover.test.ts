@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseReviewFile } from "@tulis/pena";
-import type { TestRepo } from "@tulis/testkit";
+import { parseReviewFile } from "@tulis-app/pena";
+import type { TestRepo } from "@tulis-app/testkit";
 import {
   joinedFiles,
   makeWorkFolder,

@@ -1,4 +1,8 @@
-import type { Observation, ReportDimension, ReportValue } from "@tulis/pena";
+import type {
+  Observation,
+  ReportDimension,
+  ReportValue,
+} from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { errorMessage } from "../error-message.js";
 import { commandsIn } from "../github-rule-test-support.js";

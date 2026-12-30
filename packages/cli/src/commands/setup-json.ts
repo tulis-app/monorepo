@@ -1,5 +1,5 @@
 /** The fields `tulis init` and `tulis clean` print with `--format json`. */
-import type { ClearedData, DetectedSetup } from "@tulis/pena";
+import type { ClearedData, DetectedSetup } from "@tulis-app/pena";
 
 function setupFields(setup: DetectedSetup) {
   const { prodRef, leftOutMostly, docTypes } = setup;

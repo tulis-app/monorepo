@@ -7,7 +7,7 @@ import {
   createTestRepo,
   repoTemplate,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { allTurnsDone, makeTurns } from "../test-support/turns.js";
 import { createFolderIndexer } from "./folder-indexer.js";

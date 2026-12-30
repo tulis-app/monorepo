@@ -1,6 +1,6 @@
 import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { runCli } from "@tulis/cli";
+import { runCli } from "@tulis-app/cli";
 import { createCorpusCopy } from "../bench/corpus-copy.ts";
 import { createGitRunner, type GitRunner } from "../corpora/fetch-corpus.ts";
 import { resolvePageInside, samplePages } from "./sample-pages.ts";

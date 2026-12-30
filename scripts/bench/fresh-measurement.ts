@@ -1,6 +1,6 @@
 // The freshness check on its own: has `main` moved since the saved index was
 // built, and if not, load that index.
-import type { buildIndex } from "@tulis/pena";
+import type { buildIndex } from "@tulis-app/pena";
 import { createBenchGit } from "./bench-git.ts";
 import { createCorpusCopy, type CorpusCopy } from "./corpus-copy.ts";
 import type { Measurement, Target } from "./harness.ts";
@@ -29,7 +29,7 @@ export function createFreshMeasurement(options: FreshOptions): Measurement {
     iterations: options.runs,
     async setup() {
       // Loaded here, so that no other measurement's memory counts the engine.
-      const pena = await import("@tulis/pena");
+      const pena = await import("@tulis-app/pena");
       build ??= pena.buildIndex;
       const created = await createCorpusCopy({
         corpusDir: options.corpusDir,

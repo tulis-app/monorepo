@@ -7,7 +7,7 @@ import {
   type CheckEvidence,
   type FixItem,
   type PageCheck,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { evidenceHistoryMessage, shallowCloneMessage } from "../messages.js";
 import { recordUsage } from "../record-usage.js";
 import { styleFor } from "../style.js";

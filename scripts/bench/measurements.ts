@@ -55,8 +55,8 @@ export interface IndexMeasurementOptions {
  * in setup: loaded for every measurement, it would count in the peak memory of
  * the editor ones, whose own process never loads the engine.
  */
-function loadCli(): Promise<typeof import("@tulis/cli")> {
-  return import("@tulis/cli");
+function loadCli(): Promise<typeof import("@tulis-app/cli")> {
+  return import("@tulis-app/cli");
 }
 
 /** Runs `tulis index` in-process in `cwd`. Throws, with the stderr text, on a non-zero exit code. */

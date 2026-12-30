@@ -5,7 +5,7 @@ import {
   type PendingGroup,
   type PendingGroups,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { swapEvidenceFields } from "./swap-json.js";
 
 /** One suggested pair with its evidence. */

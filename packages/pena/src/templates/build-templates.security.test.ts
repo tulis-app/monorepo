@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import type { VariantGroup } from "../config/variants-types.js";
 import { preparedDoc } from "../test-support/prepared-doc.js";
 import { buildTemplates, createTemplateTerms } from "./build-templates.js";

@@ -1,4 +1,4 @@
-import { findCacheLocation, readStats } from "@tulis/pena";
+import { findCacheLocation, readStats } from "@tulis-app/pena";
 import { FAILED_EXIT_CODE, failWithJson, printJson } from "../json-output.js";
 import { openRepo } from "../repo-context.js";
 import {

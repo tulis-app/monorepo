@@ -1,5 +1,9 @@
 import { PassThrough } from "node:stream";
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { findGit, type GitExecutable } from "./find-git.js";
 import {

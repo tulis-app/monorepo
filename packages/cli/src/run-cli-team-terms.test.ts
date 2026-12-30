@@ -1,7 +1,7 @@
-import { buildIndex } from "@tulis/pena";
+import { buildIndex } from "@tulis-app/pena";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openRepo } from "./repo-context.js";
 import { runCli } from "./run-cli.js";

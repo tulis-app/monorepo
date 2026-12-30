@@ -1,4 +1,8 @@
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { openBlobReader, type BlobReader } from "./blob-reader.js";
 import { findGit, type GitExecutable } from "./find-git.js";

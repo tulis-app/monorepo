@@ -7,7 +7,7 @@ import {
   readExampleDoc,
   toSafeText,
   type EvidenceExample as FoundExample,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { FolderTurns } from "./folder-turns.js";
 import {
   MAX_EXAMPLES,

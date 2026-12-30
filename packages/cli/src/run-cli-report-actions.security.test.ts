@@ -1,5 +1,5 @@
-import type * as PenaModule from "@tulis/pena";
-import type { TestRepo } from "@tulis/testkit";
+import type * as PenaModule from "@tulis-app/pena";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { commandsIn } from "./github-rule-test-support.js";
 import { runCli } from "./run-cli.js";
@@ -9,7 +9,7 @@ import { capture, repoWithDocs } from "./test-support.js";
 // command today. A stand-in report shows what the output goes through.
 const REPORT = "# House style\n\n::error::x\n  ::warning::y\nsee ##[error]z\n";
 
-vi.mock("@tulis/pena", async (importOriginal) => ({
+vi.mock("@tulis-app/pena", async (importOriginal) => ({
   ...(await importOriginal<typeof PenaModule>()),
   renderReportMarkdown: () => REPORT,
 }));

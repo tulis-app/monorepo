@@ -1,4 +1,4 @@
-import { configFileExists, detectSetup, writeSetup } from "@tulis/pena";
+import { configFileExists, detectSetup, writeSetup } from "@tulis-app/pena";
 import { FAILED_EXIT_CODE, failWithJson, printJson } from "../json-output.js";
 import { findRepo } from "../repo-context.js";
 import {

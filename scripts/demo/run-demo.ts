@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runCli } from "@tulis/cli";
+import { runCli } from "@tulis-app/cli";
 import { checkDemo } from "./demo-check.ts";
 import { prepareDemoRepo } from "./demo-repo.ts";
 import type { GitRunner } from "../corpora/fetch-corpus.ts";

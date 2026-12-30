@@ -4,13 +4,13 @@ import {
   openPageCheckSession,
   planPageFixes,
   type PageCheckSession,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import {
   createTestRepo,
   expectFasterThan,
   expectLinearTime,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   appliedGroups,

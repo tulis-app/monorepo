@@ -5,7 +5,7 @@ import {
   recordStats,
   type PageCheckRepo,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { CountEvent, CountRequest } from "./count-messages.js";
 import type { FolderTurns } from "./folder-turns.js";
 import type { WorkerSetup } from "./messages.js";

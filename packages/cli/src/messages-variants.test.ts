@@ -1,4 +1,4 @@
-import type { PendingGroup } from "@tulis/pena";
+import type { PendingGroup } from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import {
   overLimitMessage,

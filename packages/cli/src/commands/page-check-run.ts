@@ -9,7 +9,7 @@ import {
   type PageCheck,
   type PageCheckSession,
   type PageToCheck,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { createProgress } from "../progress.js";
 import { openRepo, type RepoContext } from "../repo-context.js";
 import {

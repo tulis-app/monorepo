@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { visit } from "unist-util-visit";
-import { expectFasterThan } from "@tulis/testkit";
+import { expectFasterThan } from "@tulis-app/testkit";
 import {
   alignText,
   MaskedTextBuilder,

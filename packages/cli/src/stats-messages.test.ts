@@ -1,4 +1,4 @@
-import type { CheckStats, LocalStats } from "@tulis/pena";
+import type { CheckStats, LocalStats } from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { statsReportLines } from "./stats-messages.js";
 

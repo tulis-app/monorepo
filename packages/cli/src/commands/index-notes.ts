@@ -1,4 +1,4 @@
-import type { BuiltIndex, TulisConfig } from "@tulis/pena";
+import type { BuiltIndex, TulisConfig } from "@tulis-app/pena";
 import { indexWarningMessage, moreWarningsMessage } from "../messages.js";
 
 /** One line per index warning, then the count of warnings left out. */

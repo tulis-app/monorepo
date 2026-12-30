@@ -68,6 +68,8 @@ jobs:
         run: pnpm typecheck
       - name: Run tests
         run: pnpm test
+      - name: Check the packages
+        run: pnpm check:packages
 
   website:
     name: Website
@@ -299,7 +301,7 @@ jobs:
         env:
           SHA256: ${{ matrix.sha256 }}
         run: echo "$SHA256  .cache/vscode.zip" | sha256sum --check --strict
-      # Outside the checkout: its path holds "tulis", and VS Code's own errors
+      # Outside the checkout: in a folder named "tulis", VS Code's own errors
       # would be blamed on Tulis. Windows' own tar reads zip files.
       - name: Unpack VS Code
         run: |

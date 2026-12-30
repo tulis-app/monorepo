@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath, URL } from "node:url";
 import { promisify } from "node:util";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const CHILD = fileURLToPath(

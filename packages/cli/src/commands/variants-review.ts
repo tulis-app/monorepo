@@ -5,7 +5,7 @@ import {
   toConfirmedGroup,
   type PendingGroup,
   type TeamVariants,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { recordUsage } from "../record-usage.js";
 import { openRepo } from "../repo-context.js";
 import {

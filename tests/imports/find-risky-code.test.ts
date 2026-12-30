@@ -97,7 +97,7 @@ describe("findRiskyCode", () => {
     ['await import("data:text/javascript,run()");', "eval"],
     ['run.constructor("return 1")();', "Function"],
     ['new (run["constructor"])("return 1");', "Function"],
-    ['import { createTestRepo } from "@tulis/testkit";', "test code"],
+    ['import { createTestRepo } from "@tulis-app/testkit";', "test code"],
     ['export * from "./discover-test-support.js";', "test code"],
     ['import { x } from "./x.test.js";', "test code"],
   ])("reports %s", (source, rule) => {
