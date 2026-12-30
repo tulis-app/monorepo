@@ -1,6 +1,6 @@
 import type { Paragraph } from "mdast";
 import { describe, it } from "vitest";
-import { expectLinearTime, repeatToSize } from "@tulis/testkit";
+import { expectLinearTime, repeatToSize } from "@tulis-app/testkit";
 import { maskBlock } from "./mask-block.js";
 import { type MaskedText } from "./masked-text.js";
 import { parseMarkdown } from "./parse-markdown.js";

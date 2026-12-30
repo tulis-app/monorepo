@@ -1,6 +1,10 @@
 // Finds the word pairs that wait for an answer, and those a page uses. Runs in
 // the worker.
-import { findPairsOnPage, toSafeText, type PendingGroup } from "@tulis/pena";
+import {
+  findPairsOnPage,
+  toSafeText,
+  type PendingGroup,
+} from "@tulis-app/pena";
 import type { FolderTurns } from "./folder-turns.js";
 import type { WorkerSetup } from "./messages.js";
 import { failed, failureFor, openFolder } from "./open-folder.js";

@@ -1,5 +1,9 @@
 import { tmpdir } from "node:os";
-import { cloneTestRepo, createTestRepo, type TestRepo } from "@tulis/testkit";
+import {
+  cloneTestRepo,
+  createTestRepo,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { findGit, type GitExecutable } from "../git/find-git.js";
 import { createGitRunner, type GitRunner } from "../git/git-runner.js";

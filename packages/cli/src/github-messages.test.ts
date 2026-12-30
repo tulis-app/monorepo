@@ -1,4 +1,4 @@
-import type { CheckVerdict } from "@tulis/pena";
+import type { CheckVerdict } from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import {
   githubCheckMessage,

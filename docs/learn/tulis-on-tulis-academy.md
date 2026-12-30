@@ -102,13 +102,13 @@ Tulis checks how your pages do things, compared with each other. It didn't check
 2. Copy the repo that holds these pages:
 
    ```bash
-   git clone https://github.com/tulis-app/tulis
+   git clone https://github.com/tulis-app/monorepo
    ```
 
 3. Open the new folder:
 
    ```bash
-   cd tulis
+   cd monorepo
    ```
 
 4. Show the report:

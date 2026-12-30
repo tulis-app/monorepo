@@ -1,4 +1,4 @@
-import { expectFasterThan } from "@tulis/testkit";
+import { expectFasterThan } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { MAX_OBSERVATIONS_PER_EXTRACTOR } from "../extract/observation.js";
 import {

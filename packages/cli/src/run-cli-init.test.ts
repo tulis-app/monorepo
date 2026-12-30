@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture } from "./test-support.js";
@@ -19,8 +19,8 @@ import { capture } from "./test-support.js";
 const hooks = vi.hoisted(() => ({ alreadyThere: false }));
 
 // Lets a test stand in for a file that appears while init is running.
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...original,
     writeSetup: (...args: Parameters<typeof original.writeSetup>) =>

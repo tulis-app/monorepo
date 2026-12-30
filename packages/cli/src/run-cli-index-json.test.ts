@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { BuiltIndex, IndexedDoc, IndexWarning } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import type { BuiltIndex, IndexedDoc, IndexWarning } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { indexJsonFields, type PendingOutcome } from "./commands/index-json.js";
 import { runCli } from "./run-cli.js";
@@ -20,8 +20,8 @@ const stub: Stub = vi.hoisted((): Stub => ({
   pending: undefined,
 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...actual,
     runHistoryPass: (

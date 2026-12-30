@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
-import { expectFasterThanAsync } from "@tulis/testkit";
+import { expectFasterThanAsync } from "@tulis-app/testkit";
 import {
   createDocPreparer,
   createDocPreparerWith,

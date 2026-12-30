@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG } from "../config/config-defaults.js";
 import type { TulisConfig } from "../config/config-types.js";

@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { createCodeFenceExtractor } from "../code-blocks/code-fence-extractor.js";
 import { createCodeLangNameExtractor } from "../code-blocks/code-lang-name-extractor.js";

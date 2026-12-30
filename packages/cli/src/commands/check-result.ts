@@ -15,7 +15,7 @@ import {
   type TemplateRewrite,
   type UndecidedCheck,
   type WholeFileReason,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 
 /** JSON format version for `tulis check`; removing or changing a field bumps it. */
 export const CHECK_SCHEMA_VERSION = 1;

@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NoProdRefError, type FixHunk } from "@tulis/pena";
+import { NoProdRefError, type FixHunk } from "@tulis-app/pena";
 import {
   fixArgumentText,
   fixChangedMessage,

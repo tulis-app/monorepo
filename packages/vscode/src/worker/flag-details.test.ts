@@ -6,12 +6,12 @@ import {
   type CheckFlag,
   type SessionPageCheck,
   type TemplateRewrite,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import {
   createTestRepo,
   expectLinearTime,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFlagDescriber } from "./flag-details.js";
 import { createFolderTurns } from "./folder-turns.js";
@@ -23,8 +23,8 @@ type Checked = Extract<SessionPageCheck, { kind: "checked" }>["page"];
 /** Keeps what the engine found, so the edits can be compared with its own. */
 const control = vi.hoisted((): { pages: unknown[] } => ({ pages: [] }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     checkSessionPage: async (

@@ -6,6 +6,7 @@ import {
   findAuditProblems,
   findForbiddenWrites,
   findOldestGitProblems,
+  findPackageCheckProblems,
   findPublishProblems,
   findSmokeProblems,
   findUnpinnedActions,
@@ -13,6 +14,7 @@ import {
   findWindowsSmokeProblems,
   hasTopLevelReadPermissions,
   PUBLISH_FILE,
+  RELEASE_FILE,
   type WorkflowFinding,
 } from "./workflow-rules.js";
 
@@ -73,7 +75,7 @@ describe("CI guard", () => {
     expect(collect(findUnpinnedActions, "unpinned action")).toEqual([]);
   });
 
-  it("grants no write permissions, except to publish the website", () => {
+  it("grants no write permissions, except to publish", () => {
     const writes = (text: string, name: string): WorkflowFinding[] =>
       findForbiddenWrites(name, text);
     expect(collect(writes, "grants or can hide a write permission")).toEqual(
@@ -81,8 +83,10 @@ describe("CI guard", () => {
     );
   });
 
-  it("publishes the website only by hand, from main", () => {
-    expect(findPublishProblems(readWorkflow(PUBLISH_FILE))).toEqual([]);
+  it("publishes only by hand, from main", () => {
+    for (const file of [PUBLISH_FILE, RELEASE_FILE]) {
+      expect(findPublishProblems(readWorkflow(file), file)).toEqual([]);
+    }
   });
 
   it("fails the build when the website can't be built", () => {
@@ -95,6 +99,16 @@ describe("CI guard", () => {
 
   it("runs the tests on the oldest git that is accepted", () => {
     expect(findOldestGitProblems(readWorkflow("ci.yml"))).toEqual([]);
+  });
+
+  it("checks the npm packages on every system", () => {
+    const ci = readWorkflow("ci.yml");
+    expect(findPackageCheckProblems(ci)).toEqual([]);
+    // It must notice a step whose failure is hidden.
+    const run = "run: pnpm check:packages";
+    expect(
+      findPackageCheckProblems(ci.replace(run, `${run} || true`)),
+    ).toHaveLength(1);
   });
 
   it.each([

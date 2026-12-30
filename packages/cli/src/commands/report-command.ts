@@ -5,7 +5,7 @@ import {
   renderReportJson,
   renderReportMarkdown,
   type HouseStyleReport,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { elapsedSince, writeJsonText } from "../json-output.js";
 import { reportSummaryMessage } from "../messages.js";
 import { createProgress } from "../progress.js";

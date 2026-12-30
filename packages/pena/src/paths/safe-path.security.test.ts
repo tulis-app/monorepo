@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { expectFasterThanAsync } from "@tulis/testkit";
+import { expectFasterThanAsync } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createFolders,

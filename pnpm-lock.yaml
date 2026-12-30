@@ -188,13 +188,13 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.15.0)
-      '@tulis/cli':
+      '@tulis-app/cli':
         specifier: workspace:*
         version: link:packages/cli
-      '@tulis/pena':
+      '@tulis-app/pena':
         specifier: workspace:*
         version: link:packages/pena
-      '@tulis/testkit':
+      '@tulis-app/testkit':
         specifier: workspace:*
         version: link:packages/testkit
       '@types/node':
@@ -227,19 +227,22 @@ importers:
 
   packages/cli:
     dependencies:
-      '@tulis/pena':
+      '@tulis-app/pena':
         specifier: workspace:*
         version: link:../pena
       commander:
         specifier: 15.1.0
         version: 15.1.0
     devDependencies:
-      '@tulis/testkit':
+      '@tulis-app/testkit':
         specifier: workspace:*
         version: link:../testkit
 
   packages/pena:
     dependencies:
+      '@types/mdast':
+        specifier: 4.0.4
+        version: 4.0.4
       compromise:
         specifier: 14.20.0
         version: 14.20.0
@@ -271,21 +274,18 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
     devDependencies:
-      '@tulis/testkit':
+      '@tulis-app/testkit':
         specifier: workspace:*
         version: link:../testkit
-      '@types/mdast':
-        specifier: 4.0.4
-        version: 4.0.4
 
   packages/testkit: {}
 
   packages/vscode:
     devDependencies:
-      '@tulis/pena':
+      '@tulis-app/pena':
         specifier: workspace:*
         version: link:../pena
-      '@tulis/testkit':
+      '@tulis-app/testkit':
         specifier: workspace:*
         version: link:../testkit
       '@types/vscode':

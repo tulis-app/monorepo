@@ -5,7 +5,7 @@ import {
   createTestRepo,
   type TestRepo,
   isGitAtLeast,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { diffTrees, parseDiffTree } from "./diff-tree.js";
 import { findGit, type GitExecutable } from "./find-git.js";

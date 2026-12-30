@@ -218,8 +218,8 @@
     ]
   },
   "devDependencies": {
-    "@tulis/pena": "workspace:*",
-    "@tulis/testkit": "workspace:*",
+    "@tulis-app/pena": "workspace:*",
+    "@tulis-app/testkit": "workspace:*",
     "@types/vscode": "1.107.0"
   }
 }

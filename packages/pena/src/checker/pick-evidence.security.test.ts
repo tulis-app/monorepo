@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import type { IndexedDoc } from "../indexer/build-index.js";
 import type { CheckFlag, CountsScope } from "./check-model.js";

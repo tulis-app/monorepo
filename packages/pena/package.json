@@ -1,8 +1,15 @@
 {
-  "name": "@tulis/pena",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@tulis-app/pena",
+  "version": "1.0.0",
+  "description": "The engine behind Tulis, which checks docs against a team's own house style.",
   "license": "FSL-1.1-MIT",
+  "homepage": "https://tulis-app.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tulis-app/monorepo.git",
+    "directory": "packages/pena"
+  },
+  "bugs": "https://github.com/tulis-app/monorepo/issues",
   "type": "module",
   "exports": {
     ".": {
@@ -10,11 +17,25 @@
       "default": "./dist/index.js"
     }
   },
-  "devDependencies": {
-    "@tulis/testkit": "workspace:*",
-    "@types/mdast": "4.0.4"
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.d.ts",
+    "!dist/**/test-support/**",
+    "!dist/**/*test-support.js",
+    "!dist/**/*test-support.d.ts",
+    "seeds/variants.yaml"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
+    "@types/mdast": "4.0.4",
     "compromise": "14.20.0",
     "diff": "9.0.0",
     "remark-directive": "4.0.0",
@@ -25,5 +46,8 @@
     "unified": "11.0.5",
     "unist-util-visit": "5.2.0",
     "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@tulis-app/testkit": "workspace:*"
   }
 }

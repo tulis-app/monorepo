@@ -4,8 +4,8 @@
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { locatePageFile } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { locatePageFile } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFolderTurns } from "./folder-turns.js";
 import type { CheckOutcome } from "./messages.js";

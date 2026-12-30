@@ -1,4 +1,4 @@
-import { expectFasterThan, expectLinearTime } from "@tulis/testkit";
+import { expectFasterThan, expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { rewriteTerm } from "./term-rewrite.js";
 import { applyWordForm, wordFormOf } from "./word-forms.js";

@@ -370,7 +370,7 @@ describe("findLogErrors", () => {
       `${at} [warning] tulis`,
       `${at} [error] Activating extension tulis-app.tulis failed`,
       `${at} [error] Error: boom`,
-      "    at activate (/x/packages/vscode/tulis/extension.js:1:1)",
+      "    at activate (/x/packages/vscode/dist/bundle/extension.js:1:1)",
       `${at} [error] Something else broke`,
       `${at} [error] git failed in /tmp/tulis-testkit-1/repo`,
     ].join("\r\n");

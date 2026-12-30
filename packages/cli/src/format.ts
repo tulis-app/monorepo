@@ -1,4 +1,4 @@
-import { formatCount, formatPlural } from "@tulis/pena";
+import { formatCount, formatPlural } from "@tulis-app/pena";
 
 export { formatCount, formatPlural };
 

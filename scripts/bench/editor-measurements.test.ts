@@ -8,8 +8,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { buildIndex } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   createEditorCacheMeasurement,

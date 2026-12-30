@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SnapshotCorpus } from "../snapshots/snapshot-types.ts";
 import {

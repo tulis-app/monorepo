@@ -69,7 +69,7 @@ function moduleRule(specifier: ts.Node): Rule | undefined {
   if (/^\s*data:/i.test(name)) return "eval";
   // Test code is not scanned, so product code must not lean on it.
   if (
-    isModule(name, ["@tulis/testkit"]) ||
+    isModule(name, ["@tulis-app/testkit"]) ||
     TEST_FILE.test(name) ||
     TEST_SUPPORT.test(name)
   ) {

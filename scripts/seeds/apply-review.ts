@@ -14,7 +14,7 @@ import {
   mergeIntoSeeds,
   parseReviewFile,
   readReviewText,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 
 export interface SeedApplyOptions {
   readonly reviewPath: string;

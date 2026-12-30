@@ -6,7 +6,7 @@ import {
   readSavedPendingGroups,
   toSafeText,
   type PendingGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { OpenedRepo } from "./open-folder.js";
 
 /** The longest word the saved list holds. */

@@ -4,7 +4,7 @@ import type {
   ReportDimension,
   ReportValue,
   TeamTerm,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { PLAIN_STYLE, styleFor } from "../style.js";
 import { renderReportText } from "./report-text.js";

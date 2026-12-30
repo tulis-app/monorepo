@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runCli } from "@tulis/cli";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { runCli } from "@tulis-app/cli";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { CORPUS_SETTINGS } from "./corpus-copy.ts";
 import { runMeasurement, type Measurement, type Target } from "./harness.ts";
@@ -127,7 +127,7 @@ describe("MEASUREMENTS", () => {
       });
       await import("./scripts/bench/measurements.ts");
       const before = loaded;
-      await import("@tulis/cli");
+      await import("@tulis-app/cli");
       console.log(JSON.stringify({ before, seen: loaded > 0 }));
     `;
     const output = execFileSync(

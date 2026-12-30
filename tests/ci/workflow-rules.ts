@@ -229,6 +229,24 @@ export function findAuditProblems(text: string): string[] {
   return problems;
 }
 
+// The job that must also prove the npm packages install and run.
+const TEST_JOB = "Test (${{ matrix.os }})";
+
+/** Why the npm packages might not be checked on every system. */
+export function findPackageCheckProblems(text: string): string[] {
+  const job = findJob(codeLines(text), TEST_JOB);
+  if (job === null) return [`no job named "${TEST_JOB}"`];
+  const name = "Check the packages";
+  const at = job.findIndex((line) => line.trim() === `- name: ${name}`);
+  if (at === -1) return [`no step named "${name}"`];
+  const problem = findCommandProblem(
+    blockUnder(job, at),
+    name,
+    "pnpm check:packages",
+  );
+  return problem === null ? [] : [problem];
+}
+
 /** The job's steps, each as its `- ` line and the lines under it. */
 function stepsOf(job: readonly string[]): { title: string; body: string[] }[] {
   const all = blockUnder(job, job.indexOf("    steps:"));
@@ -677,8 +695,10 @@ export function findWebsiteProblems(text: string): string[] {
   ];
 }
 
-// The one workflow that may write: it publishes the website.
+// The only workflows that may write: they publish the website and the npm
+// packages.
 export const PUBLISH_FILE = "publish-site.yml";
+export const RELEASE_FILE = "release-npm.yml";
 
 // The whole file, comments and blank lines left out. Its only trigger is a
 // person, the build runs only on main, and the one job that may write holds one
@@ -718,21 +738,100 @@ const PUBLISH_WORKFLOW: readonly string[] = [
   "        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1",
 ];
 
-/** Why the publishing workflow is not exactly the one that was reviewed. */
-export function findPublishProblems(text: string): string[] {
+// Its only trigger is a person, the packages are built only from main, and the
+// one job that may write checks out nothing and holds no secret.
+const RELEASE_WORKFLOW: readonly string[] = [
+  "name: Release to npm",
+  "on:",
+  "  workflow_dispatch:",
+  "permissions:",
+  "  contents: read",
+  "concurrency:",
+  "  group: npm-release",
+  "  cancel-in-progress: false",
+  "jobs:",
+  "  build:",
+  "    name: Build and check the packages",
+  "    if: github.ref == 'refs/heads/main'",
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 20",
+  "    steps:",
+  "      - name: Check out the code",
+  "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+  "        with:",
+  "          persist-credentials: false",
+  "      - name: Set up pnpm (version from package.json)",
+  "        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
+  "      - name: Set up Node (version from .node-version)",
+  "        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+  "        with:",
+  "          node-version-file: .node-version",
+  "          package-manager-cache: false",
+  "      - name: Install dependencies",
+  "        run: pnpm install --frozen-lockfile",
+  "      - name: Type check (also builds the packages)",
+  "        run: pnpm typecheck",
+  "      - name: Audit production dependencies",
+  "        run: pnpm audit --prod --audit-level high",
+  "      - name: Pack and check the packages",
+  '        run: pnpm check:packages --out "$RUNNER_TEMP/packages"',
+  "      - name: Keep the checked packages for release",
+  "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
+  "        with:",
+  "          name: npm-packages",
+  "          path: ${{ runner.temp }}/packages",
+  "          if-no-files-found: error",
+  "          retention-days: 7",
+  "  publish:",
+  "    name: Stage the release on npm",
+  "    needs: build",
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 10",
+  "    permissions:",
+  "      id-token: write",
+  "    environment: npm",
+  "    steps:",
+  "      - name: Fetch the checked packages",
+  "        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
+  "        with:",
+  "          name: npm-packages",
+  "      - name: Set up Node",
+  "        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+  "        with:",
+  '          node-version: "24.24.0"',
+  "          package-manager-cache: false",
+  "      - name: Stage the engine",
+  "        run: npm stage publish ./pena.tgz --ignore-scripts --access public",
+  "      - name: Stage the command",
+  "        run: npm stage publish ./cli.tgz --ignore-scripts --access public",
+];
+
+/** The reviewed text of each workflow that may write. */
+const REVIEWED = new Map([
+  [PUBLISH_FILE, { name: "PUBLISH_WORKFLOW", lines: PUBLISH_WORKFLOW }],
+  [RELEASE_FILE, { name: "RELEASE_WORKFLOW", lines: RELEASE_WORKFLOW }],
+]);
+
+/** Why a publishing workflow is not exactly the one that was reviewed. */
+export function findPublishProblems(
+  text: string,
+  file = PUBLISH_FILE,
+): string[] {
+  const reviewed = REVIEWED.get(file);
+  if (reviewed === undefined) return [`${file} may not publish anything.`];
   // A character that GitHub may read as a new line, or not, could hide a line.
   if (/[^\n -~]/.test(text.replaceAll("\r\n", "\n"))) {
-    return [`${PUBLISH_FILE} may hold only plain ASCII text, and no tabs.`];
+    return [`${file} may hold only plain ASCII text, and no tabs.`];
   }
   const lines = codeLines(text).map((line) => line.trimEnd());
-  const length = Math.max(lines.length, PUBLISH_WORKFLOW.length);
+  const length = Math.max(lines.length, reviewed.lines.length);
   for (let at = 0; at < length; at += 1) {
-    if (lines[at] === PUBLISH_WORKFLOW[at]) continue;
+    if (lines[at] === reviewed.lines[at]) continue;
     return [
-      `${PUBLISH_FILE} is not as reviewed: expected ` +
-        `"${PUBLISH_WORKFLOW[at]?.trim() ?? "no more lines"}", found ` +
+      `${file} is not as reviewed: expected ` +
+        `"${reviewed.lines[at]?.trim() ?? "no more lines"}", found ` +
         `"${lines[at]?.trim() ?? "no more lines"}". Put the line back, or ` +
-        "change PUBLISH_WORKFLOW in tests/ci/workflow-rules.ts in the same " +
+        `change ${reviewed.name} in tests/ci/workflow-rules.ts in the same ` +
         "change, so that a person reviews it.",
     ];
   }
@@ -747,7 +846,7 @@ export function findForbiddenWrites(
   file: string,
   text: string,
 ): WorkflowFinding[] {
-  return file === PUBLISH_FILE && findPublishProblems(text).length === 0
+  return findPublishProblems(text, file).length === 0
     ? []
     : findWritePermissions(text);
 }

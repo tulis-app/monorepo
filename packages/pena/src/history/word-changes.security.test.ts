@@ -2,7 +2,7 @@ import {
   expectFasterThan,
   expectLinearTime,
   repeatToSize,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import {
   MAX_BLOCK_CHARS,

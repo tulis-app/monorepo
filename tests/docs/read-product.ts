@@ -1,6 +1,6 @@
 // Reads from the product the lists the docs must cover, so that none of them is
 // typed here by hand. Sources are read as syntax trees, never run.
-import { runCli } from "@tulis/cli";
+import { runCli } from "@tulis-app/cli";
 import ts from "typescript";
 import { vi } from "vitest";
 import { forEachNode } from "../network/parse-code.js";

@@ -14,8 +14,8 @@ import {
   TeamFileUseError,
   createGitRunner,
   findGit,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   failureFor,

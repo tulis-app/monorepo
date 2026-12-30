@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTestRepo } from "@tulis/testkit";
+import { createTestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import type { GitRunner } from "../corpora/fetch-corpus.ts";
 import { writePages } from "../snapshots/make-snapshot.ts";

@@ -15,7 +15,7 @@ import {
   type PageNotCheckedReason,
   type SessionPageCheck,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { recordCount } from "./fix-counter.js";
 import { createFlagDescriber, toPlace } from "./flag-details.js";
 import type { FolderTurns } from "./folder-turns.js";

@@ -7,7 +7,7 @@ import {
   DEFAULT_CONFIG,
   knownCheckNames,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import {
   findMissingChecks,

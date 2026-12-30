@@ -45,7 +45,7 @@ describe("a page for the website", () => {
   it("points its links at the website and GitHub", () => {
     const page = makeStarlightPage(path, parsePage(path, source), repo);
     expect(page).toContain(
-      "[Home](/academy/) [Here](#more) [Licence](https://github.com/tulis-app/tulis/blob/main/docs/LICENSE) ![P](../images/p.png)",
+      "[Home](/academy/) [Here](#more) [Licence](https://github.com/tulis-app/monorepo/blob/main/docs/LICENSE) ![P](../images/p.png)",
     );
   });
 

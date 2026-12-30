@@ -11,7 +11,7 @@ import {
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { prepareDemoRepo } from "./demo-repo.ts";
 import { createStandInCorpus } from "./test-support.ts";

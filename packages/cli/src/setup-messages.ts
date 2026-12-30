@@ -1,5 +1,9 @@
 /** The wording of `tulis init` and `tulis clean`. */
-import { toSafeText, type ClearedData, type DetectedSetup } from "@tulis/pena";
+import {
+  toSafeText,
+  type ClearedData,
+  type DetectedSetup,
+} from "@tulis-app/pena";
 import { formatCount, formatPlural } from "./format.js";
 import { labelledLines } from "./layout.js";
 import { REF_OPTIONS } from "./messages.js";

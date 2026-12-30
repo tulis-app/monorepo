@@ -5,7 +5,7 @@ import {
   seedGroupsSwitchedOff,
   toConfirmedGroup,
   type VariantGroup,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { recordCount } from "./fix-counter.js";
 import { SAVES_KEY, type FolderTurns } from "./folder-turns.js";
 import type { WorkerSetup } from "./messages.js";

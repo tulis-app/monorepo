@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, it } from "vitest";
 import { prepareDoc, type PreparedDoc } from "../prepare/prepare-doc.js";
 import { findHeadingSkip } from "./heading-skip.js";

@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, repoForCheck, type Captured } from "./test-support.js";

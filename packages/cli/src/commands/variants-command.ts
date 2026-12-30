@@ -9,7 +9,7 @@ import {
   type PendingGroup,
   type PendingGroups,
   type TeamFileEditOutcome,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { ErrorCode } from "../error-code.js";
 import { FAILED_EXIT_CODE, failWithJson, printJson } from "../json-output.js";
 import { recordUsage } from "../record-usage.js";

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { buildIndex, createGitRunner, findGit } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { buildIndex, createGitRunner, findGit } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFolderIndexer } from "./folder-indexer.js";
 import { createFolderLearning } from "./folder-learning.js";
@@ -18,8 +18,8 @@ const control = vi.hoisted(
   }),
 );
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     buildIndex: async (

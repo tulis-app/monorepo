@@ -1,4 +1,4 @@
-import type { CheckVerdict, PageRange } from "@tulis/pena";
+import type { CheckVerdict, PageRange } from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { renderCheckGithub } from "./check-github.js";
 import type { CheckReport, PageResult, ReportedFlag } from "./check-result.js";

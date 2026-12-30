@@ -7,7 +7,7 @@ import {
   NoProdRefError,
   TeamFileUseError,
   UnclearProdBranchError,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { describe, expect, it } from "vitest";
 import { CheckFileError } from "./commands/check-result.js";
 import { DiscoverReviewFileError } from "./commands/discover-errors.js";

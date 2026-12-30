@@ -5,6 +5,7 @@ import {
   findPublishProblems,
   findWebsiteProblems,
   PUBLISH_FILE,
+  RELEASE_FILE,
 } from "./workflow-rules.js";
 
 function readWorkflow(name: string): string {
@@ -14,6 +15,7 @@ function readWorkflow(name: string): string {
 
 const publish = readWorkflow(PUBLISH_FILE);
 const ci = readWorkflow("ci.yml");
+const release = readWorkflow(RELEASE_FILE);
 
 /** The text with one part changed. Fails when the part is not there. */
 function change(text: string, from: string, to: string): string {
@@ -90,6 +92,46 @@ describe("the publishing guard", () => {
     );
     expect(findForbiddenWrites("ci.yml", text)).toHaveLength(1);
     expect(findForbiddenWrites("copy.yml", publish)).toHaveLength(2);
+  });
+});
+
+describe("the npm release guard", () => {
+  it("accepts the workflow as it is, with LF or CRLF", () => {
+    for (const text of [release, release.replaceAll("\n", "\r\n")]) {
+      expect(findPublishProblems(text, RELEASE_FILE)).toEqual([]);
+      expect(findForbiddenWrites(RELEASE_FILE, text)).toEqual([]);
+    }
+  });
+
+  it.each([
+    [
+      "a push starts it",
+      "  workflow_dispatch:\n",
+      "  workflow_dispatch:\n  push:\n",
+    ],
+    [
+      "the publish job runs another step",
+      "    steps:\n      - name: Fetch the checked packages\n",
+      "    steps:\n      - run: npm install left-pad\n      - name: Fetch the checked packages\n",
+    ],
+    [
+      "the publish job may also change the code",
+      "      id-token: write\n",
+      "      id-token: write\n      contents: write\n",
+    ],
+    ["the environment is missing", "    environment: npm\n", ""],
+    ["any branch can be built", IF_MAIN, ""],
+    [
+      "a secret is used",
+      "    environment: npm\n",
+      "    environment: npm\n    env:\n      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}\n",
+    ],
+  ])("refuses the workflow when %s", (_, from, to) => {
+    const text = change(release, from, to);
+    expect(findPublishProblems(text, RELEASE_FILE)).toEqual([
+      expect.stringContaining("so that a person reviews it"),
+    ]);
+    expect(findForbiddenWrites(RELEASE_FILE, text)).not.toEqual([]);
   });
 });
 

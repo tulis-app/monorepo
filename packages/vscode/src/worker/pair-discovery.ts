@@ -5,7 +5,7 @@ import {
   runHistoryPass,
   updatePendingGroups,
   type BuiltIndex,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { WorkerSetup } from "./messages.js";
 import { openFolder, type OpenedRepo } from "./open-folder.js";
 

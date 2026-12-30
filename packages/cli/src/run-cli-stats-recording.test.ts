@@ -7,8 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { localDay, readStats, type LocalStats } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { localDay, readStats, type LocalStats } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CliPrompt } from "./cli-io.js";
 import { runCli } from "./run-cli.js";

@@ -13,8 +13,12 @@ import {
   readStats,
   type PageCheckSession,
   type SessionPageCheck,
-} from "@tulis/pena";
-import { createTestRepo, repoTemplate, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import {
+  createTestRepo,
+  repoTemplate,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import {
   afterAll,
   afterEach,
@@ -57,8 +61,8 @@ const control = vi.hoisted(
   }),
 );
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   const pass = async (step: Step, folder?: string): Promise<void> => {
     const hold = control.holds.get(step);
     if (hold !== undefined && (hold.folder ?? folder) === folder) {
@@ -878,7 +882,7 @@ describe("in the worker thread", SLOW, () => {
     const { workerData } = require("node:worker_threads");
     registerHooks({
       resolve(specifier, context, next) {
-        const mapped = specifier === "@tulis/pena" ? workerData.pena : specifier;
+        const mapped = specifier === "@tulis-app/pena" ? workerData.pena : specifier;
         return next(mapped, context);
       },
     });

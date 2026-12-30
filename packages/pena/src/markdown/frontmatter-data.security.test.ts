@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectLinearTime, repeatToSize } from "@tulis/testkit";
+import { expectLinearTime, repeatToSize } from "@tulis-app/testkit";
 import { MAX_FRONTMATTER_BYTES, readFrontmatter } from "./frontmatter-data.js";
 import { parseMarkdown } from "./parse-markdown.js";
 

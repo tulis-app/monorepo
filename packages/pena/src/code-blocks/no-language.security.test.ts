@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, it } from "vitest";
 import type { CodeBlock } from "./find-code-blocks.js";
 import { hasNoLanguage } from "./no-language.js";

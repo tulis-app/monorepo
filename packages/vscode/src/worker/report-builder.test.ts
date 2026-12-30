@@ -1,6 +1,6 @@
 // What the worker does with the report's words before it sends them.
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createFolderTurns } from "./folder-turns.js";
 import { parseReply } from "./messages.js";
@@ -12,8 +12,8 @@ const HOSTILE = [
   "x".repeat(10_000),
 ].join("");
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     buildReportBlocks: (): ReturnType<typeof pena.buildReportBlocks> => [

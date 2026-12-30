@@ -1,7 +1,7 @@
 // The edges of what the worker says about a folder it can't check.
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { allTurnsDone, makeTurns } from "../test-support/turns.js";
 import { createFolderIndexer } from "./folder-indexer.js";

@@ -1,6 +1,6 @@
 // Lists the word groups a team can choose a term for, and saves the choice.
 // Runs in the worker.
-import { buildIndex, listTermChoices, setPreferredTerm } from "@tulis/pena";
+import { buildIndex, listTermChoices, setPreferredTerm } from "@tulis-app/pena";
 import { SAVES_KEY, type FolderTurns } from "./folder-turns.js";
 import type { WorkerSetup } from "./messages.js";
 import { failed, failureFor, failureIn, openFolder } from "./open-folder.js";

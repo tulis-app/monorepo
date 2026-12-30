@@ -1,6 +1,6 @@
 import { rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeBlobEntry } from "../cache/blob-entries.js";
 import { createCacheKey } from "../cache/cache-key.js";

@@ -1,4 +1,4 @@
-import { expectFasterThan } from "@tulis/testkit";
+import { expectFasterThan } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { parseReviewFile } from "./review-parse.js";
 import { MAX_REVIEW_BYTES, MAX_REVIEW_ENTRIES } from "./review-types.js";

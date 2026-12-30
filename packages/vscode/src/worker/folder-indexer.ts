@@ -4,7 +4,7 @@ import {
   buildIndex,
   readCommitDate,
   type PageCheckRepo,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { IndexOutcome, WorkerSetup } from "./messages.js";
 import { failed, failureIn, openFolder } from "./open-folder.js";
 import type { Progress } from "./progress-throttle.js";

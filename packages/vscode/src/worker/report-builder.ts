@@ -7,7 +7,7 @@ import {
   createHouseStyleReport,
   type ReportBlock as BuiltBlock,
   type ReportPart as BuiltPart,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { FolderTurns } from "./folder-turns.js";
 import { isBlobId, isPath } from "./message-parts.js";
 import type { WorkerSetup } from "./messages.js";

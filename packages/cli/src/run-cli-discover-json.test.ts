@@ -1,13 +1,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import {
   exampleKey,
   renderReviewFile,
   type ProposedGroup,
   type ReviewDecision,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { discoverFields } from "./commands/discover-json.js";
 import {
   joinedFiles,
@@ -22,8 +22,8 @@ import { capture, type Captured } from "./test-support.js";
 import { readCliVersion } from "./version.js";
 
 const forced = vi.hoisted(() => ({ truncated: false }));
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     collectRepoSpellings: async (

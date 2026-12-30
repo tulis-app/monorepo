@@ -2,7 +2,7 @@ import {
   createTestRepo,
   expectFasterThan,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG } from "../config/config-defaults.js";
 import type { TulisConfig } from "../config/config-types.js";

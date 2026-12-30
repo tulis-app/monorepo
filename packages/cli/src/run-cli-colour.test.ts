@@ -1,4 +1,4 @@
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CliIo } from "./cli-io.js";
 import { runCli } from "./run-cli.js";

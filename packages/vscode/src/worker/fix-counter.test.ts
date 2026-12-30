@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { readStats, type LocalStats } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { readStats, type LocalStats } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CountEvent } from "./count-messages.js";
 import { createFixCounter, recordCount } from "./fix-counter.js";

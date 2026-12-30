@@ -8,8 +8,8 @@ import {
   findGit,
   loadTeamSetup,
   readCommitDate,
-} from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+} from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Uri } from "vscode";
 import type { EngineWorker } from "../engine-host.js";

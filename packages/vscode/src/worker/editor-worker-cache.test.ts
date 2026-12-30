@@ -10,7 +10,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { createTestRepo, repoTemplate, type TestRepo } from "@tulis/testkit";
+import {
+  createTestRepo,
+  repoTemplate,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import {
   afterAll,
   afterEach,
@@ -42,8 +46,8 @@ vi.mock("node:worker_threads", async (importOriginal) => ({
   },
 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   const pass = async (step: Step): Promise<void> => {
     control.reached.push(step);
     await control.holds.get(step)?.until;

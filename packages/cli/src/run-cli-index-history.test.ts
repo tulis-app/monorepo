@@ -1,10 +1,10 @@
-import { repoTemplate } from "@tulis/testkit";
+import { repoTemplate } from "@tulis-app/testkit";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./run-cli.js";
 import { capture, repoWithDocs } from "./test-support.js";
@@ -13,8 +13,8 @@ const stub: { failWith: unknown } = vi.hoisted(() => ({
   failWith: undefined,
 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...actual,
     runHistoryPass: (

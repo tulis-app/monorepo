@@ -301,6 +301,9 @@ export function oneLine(text: string, maxLength = 200): string {
 
 // Each entry of VS Code's log starts with its time and level.
 const LOG_ENTRY = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+ \[(\w+)\]/;
+// The folder of the packed extension counts too: the path of a checkout need
+// not hold the word "tulis".
+const NAMES_TULIS = /tulis|packages[\\/]vscode[\\/]dist[\\/]/i;
 
 /** False when the log is empty or in a form this check can't judge. */
 export function hasLogEntries(log: string): boolean {
@@ -326,7 +329,7 @@ export function findLogErrors(
     if (level !== "error") continue;
     let text = lines.join(" ");
     for (const folder of ignore) text = text.replaceAll(folder, "");
-    if (/tulis/i.test(text)) found.push(oneLine(lines.join(" ")));
+    if (NAMES_TULIS.test(text)) found.push(oneLine(lines.join(" ")));
   }
   return found;
 }

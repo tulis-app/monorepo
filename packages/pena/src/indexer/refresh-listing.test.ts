@@ -5,7 +5,7 @@ import {
   expectFasterThan,
   expectLinearTime,
   type TestRepo,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG } from "../config/config-defaults.js";
 import { diffTrees, type TreeChange, type TreeDiff } from "../git/diff-tree.js";

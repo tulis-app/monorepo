@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import type { Observation } from "../extract/observation.js";
 import type { IndexCounts, ValueCount } from "../indexer/aggregate.js";

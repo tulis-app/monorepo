@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import type { VariantGroup } from "../config/variants-types.js";
 import { findSwaps } from "./find-swaps.js";

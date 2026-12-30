@@ -4,7 +4,7 @@ description: Every field of .tulis/variants.yaml, the limits, and an example of 
 
 # Word groups
 
-A word group is a set of words that Tulis counts together. Tulis comes with [a list of groups](https://github.com/tulis-app/tulis/blob/main/packages/pena/seeds/variants.yaml). Your team adds and changes groups in `.tulis/variants.yaml`. Tulis uses the file as it is on your computer, committed or not.
+A word group is a set of words that Tulis counts together. Tulis comes with [a list of groups](https://github.com/tulis-app/monorepo/blob/main/packages/pena/seeds/variants.yaml). Your team adds and changes groups in `.tulis/variants.yaml`. Tulis uses the file as it is on your computer, committed or not.
 
 ## The file
 

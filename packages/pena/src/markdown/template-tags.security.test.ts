@@ -3,7 +3,7 @@ import {
   expectFasterThan,
   expectLinearTime,
   repeatToSize,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { findTemplateTags } from "./template-tags.js";
 
 const cases: [string, string][] = [

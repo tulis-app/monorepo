@@ -5,7 +5,7 @@ import {
   expectLinearTime,
   type TestRepo,
   isGitAtLeast,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { HistoryCommit } from "../history/history-model.js";
 import { findGit, type GitExecutable } from "./find-git.js";

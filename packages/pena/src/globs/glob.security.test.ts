@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectFasterThan, expectLinearTime } from "@tulis/testkit";
+import { expectFasterThan, expectLinearTime } from "@tulis-app/testkit";
 import { compileGlob } from "./glob.js";
 
 /** Settings shared by the timing checks: sizes grow 8 times, each run stays well under a second. */

@@ -7,8 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { loadTeamSetup, prepareDoc } from "@tulis/pena";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { loadTeamSetup, prepareDoc } from "@tulis-app/pena";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CheckOutcome } from "./messages.js";
 import { createFolderTurns } from "./folder-turns.js";
@@ -18,8 +18,8 @@ const control = vi.hoisted((): { openError: Error | undefined } => ({
   openError: undefined,
 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     openPageCheckSession: (

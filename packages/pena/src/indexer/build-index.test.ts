@@ -1,4 +1,4 @@
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readBlobEntry } from "../cache/blob-entries.js";
 import { readManifest } from "../cache/manifests.js";

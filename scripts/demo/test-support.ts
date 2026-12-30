@@ -1,4 +1,4 @@
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 
 /** A page that differs from the stand-in corpus in one sentence. */
 export const REWRITE_PAGE_TEXT =

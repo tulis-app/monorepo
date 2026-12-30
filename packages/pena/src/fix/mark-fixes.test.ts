@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import { createAdmonitionLabelFormatExtractor } from "../admonitions/admonition-label-format-extractor.js";
 import type { CheckFlag } from "../checker/check-model.js";

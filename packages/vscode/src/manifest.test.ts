@@ -68,7 +68,7 @@ describe("the manifest", () => {
   it("packs the engine in and needs nothing installed with it", () => {
     expect(manifest).not.toHaveProperty("exports");
     expect(manifest).not.toHaveProperty("dependencies");
-    expect(manifest["devDependencies"]).toHaveProperty(["@tulis/pena"]);
+    expect(manifest["devDependencies"]).toHaveProperty(["@tulis-app/pena"]);
   });
 
   it("starts only for Markdown and MDX pages", () => {

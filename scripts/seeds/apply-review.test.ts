@@ -12,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { renderReviewFile } from "@tulis/pena";
-import type { ProposedGroup, Review, ReviewDecision } from "@tulis/pena";
+import { renderReviewFile } from "@tulis-app/pena";
+import type { ProposedGroup, Review, ReviewDecision } from "@tulis-app/pena";
 import { runSeedApply } from "./apply-review.ts";
 
 const SEED_TEXT = `# Seeds.

@@ -1,4 +1,8 @@
-import { DISMISSALS_TO_HIDE, toSafeText, plainCheckName } from "@tulis/pena";
+import {
+  DISMISSALS_TO_HIDE,
+  toSafeText,
+  plainCheckName,
+} from "@tulis-app/pena";
 import { formatCount } from "./format.js";
 import { labelledLines } from "./layout.js";
 import { PLAIN_STYLE, type Style } from "./style.js";

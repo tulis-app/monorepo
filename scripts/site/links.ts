@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { headingAnchors, mapProse } from "./markdown.ts";
 
 export const SITE = "https://tulis-app.com";
-export const REPO_FILES = "https://github.com/tulis-app/tulis/blob/main";
+export const REPO_FILES = "https://github.com/tulis-app/monorepo/blob/main";
 export const HOME_PAGE = "docs/README.md";
 
 /** A problem in the docs that stops the build. The message says what to fix. */

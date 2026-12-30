@@ -25,8 +25,8 @@ Tulis isn't released yet. To hear about the first release, watch this repo.
 You need Node 22.12 or later, [pnpm](https://pnpm.io) and git.
 
 ```bash
-git clone https://github.com/tulis-app/tulis.git
-cd tulis
+git clone https://github.com/tulis-app/monorepo.git
+cd monorepo
 pnpm install
 pnpm typecheck
 ```
@@ -42,12 +42,13 @@ node <path to this repo>/packages/cli/dist/main.js report
 | `pnpm test`            | Runs all the tests                 |
 | `pnpm lint`            | Checks the code and its formatting |
 | `pnpm build:extension` | Builds the VS Code extension       |
+| `pnpm check:packages`  | Checks the npm packages            |
 
 The website has [its own steps](site/README.md).
 
 ## Problems and ideas
 
-Bug reports and feature requests are welcome as [issues](https://github.com/tulis-app/tulis/issues). We don't accept code or pull requests from outside.
+Bug reports and feature requests are welcome as [issues](https://github.com/tulis-app/monorepo/issues). We don't accept code or pull requests from outside.
 
 ## Privacy
 

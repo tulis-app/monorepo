@@ -2,7 +2,7 @@
 // git stores LF and writes CRLF to disk.
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { CodeActionKind } from "vscode";
 import { createQuickFixes } from "../quick-fix.js";

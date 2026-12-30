@@ -1,4 +1,4 @@
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findGit } from "../git/find-git.js";
 import { createGitRunner } from "../git/git-runner.js";

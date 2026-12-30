@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDismisser } from "./dismisser.js";
 import { createFolderTurns } from "./folder-turns.js";

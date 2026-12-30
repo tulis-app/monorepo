@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { describe, it } from "vitest";
 import { tagSentence } from "../language/tag-tokens.js";
 import type { Token } from "../language/tokens.js";

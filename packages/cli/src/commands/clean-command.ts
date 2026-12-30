@@ -1,4 +1,4 @@
-import { clearSavedData, findCacheLocation } from "@tulis/pena";
+import { clearSavedData, findCacheLocation } from "@tulis-app/pena";
 import { printJson } from "../json-output.js";
 import { findRepo } from "../repo-context.js";
 import { cleanedMessage } from "../setup-messages.js";

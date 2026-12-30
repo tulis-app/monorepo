@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it } from "vitest";
 import { CORPUS_SETTINGS, createCorpusCopy } from "./corpus-copy.ts";
 import type { CorpusCopy } from "./corpus-copy.ts";

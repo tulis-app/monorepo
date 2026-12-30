@@ -8,7 +8,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { createTestRepo, isGitAtLeast, type TestRepo } from "@tulis/testkit";
+import {
+  createTestRepo,
+  isGitAtLeast,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readCommitDate } from "./commit-date.js";
 import { findGit, type GitExecutable } from "./find-git.js";

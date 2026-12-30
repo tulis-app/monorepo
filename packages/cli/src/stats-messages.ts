@@ -4,7 +4,7 @@ import {
   type CheckStats,
   type LocalStats,
   plainCheckName,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { formatCount, formatPlural, formatSeconds } from "./format.js";
 import {
   columnLines,

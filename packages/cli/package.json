@@ -1,8 +1,23 @@
 {
-  "name": "@tulis/cli",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@tulis-app/cli",
+  "version": "1.0.0",
+  "description": "Checks new docs against the house style in the docs your team has already published.",
+  "keywords": [
+    "documentation",
+    "docs",
+    "style",
+    "house-style",
+    "technical-writing",
+    "cli"
+  ],
   "license": "FSL-1.1-MIT",
+  "homepage": "https://tulis-app.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tulis-app/monorepo.git",
+    "directory": "packages/cli"
+  },
+  "bugs": "https://github.com/tulis-app/monorepo/issues",
   "type": "module",
   "bin": {
     "tulis": "./dist/main.js"
@@ -13,11 +28,27 @@
       "default": "./dist/index.js"
     }
   },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.d.ts",
+    "!dist/**/test-support/**",
+    "!dist/**/*test-support.js",
+    "!dist/**/*test-support.d.ts"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
-    "@tulis/pena": "workspace:*",
+    "@tulis-app/pena": "workspace:*",
     "commander": "15.1.0"
   },
   "devDependencies": {
-    "@tulis/testkit": "workspace:*"
+    "@tulis-app/testkit": "workspace:*"
   }
 }

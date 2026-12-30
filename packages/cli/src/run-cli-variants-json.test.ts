@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { swapEvidenceFields } from "./commands/swap-json.js";
 import { runCli } from "./run-cli.js";
@@ -16,8 +16,8 @@ const forced = vi.hoisted(() => ({
   alreadyRejected: false,
   writeFails: false,
 }));
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     addConfirmedGroup: (...args: Parameters<typeof pena.addConfirmedGroup>) =>

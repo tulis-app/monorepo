@@ -3,7 +3,7 @@ import {
   localDay,
   recordStats,
   type StatsEvent,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import type { CommandInput } from "./commands/command-input.js";
 import type { RepoContext } from "./repo-context.js";
 

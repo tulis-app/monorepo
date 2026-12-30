@@ -2,7 +2,7 @@
  * The wording of help and of usage errors. Help is built from our own names and
  * descriptions; anything typed goes through `toSafeText`.
  */
-import { toSafeText } from "@tulis/pena";
+import { toSafeText } from "@tulis-app/pena";
 import type { Command } from "commander";
 import { labelledLines, type Cell } from "./layout.js";
 import type { Style } from "./style.js";

@@ -4,7 +4,7 @@ import {
   readCommitDate,
   runHistoryPass,
   updatePendingGroups,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { openRepo } from "../repo-context.js";
 import {
   historyFailedValue,

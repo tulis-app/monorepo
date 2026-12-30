@@ -7,7 +7,7 @@ import {
   expectFasterThanAsync,
   type TestRepo,
   isGitAtLeast,
-} from "@tulis/testkit";
+} from "@tulis-app/testkit";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { findGit, type GitExecutable } from "./find-git.js";
 import { createGitRunner, type GitExit, type GitRunner } from "./git-runner.js";

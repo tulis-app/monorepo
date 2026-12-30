@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import { findHugoCodeRanges } from "./hugo-code-ranges.js";
 
 // The units repeat with no blank line, so a whole prepareDoc call would be one

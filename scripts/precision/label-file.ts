@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { YamlParseError, parseYaml } from "@tulis/pena";
+import { YamlParseError, parseYaml } from "@tulis-app/pena";
 import { stringify } from "yaml";
 import {
   LABELS,

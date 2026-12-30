@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectLinearTime } from "@tulis/testkit";
+import { expectLinearTime } from "@tulis-app/testkit";
 import type { Token } from "../language/tokens.js";
 import { preparedDoc } from "../test-support/prepared-doc.js";
 import { findUiLabels } from "./ui-label-format.js";

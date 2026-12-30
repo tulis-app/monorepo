@@ -1,4 +1,4 @@
-import { expectFasterThan, expectLinearTime } from "@tulis/testkit";
+import { expectFasterThan, expectLinearTime } from "@tulis-app/testkit";
 import { describe, expect, it } from "vitest";
 import type { RepoSpellings, SpellingTally } from "./discovery-types.js";
 import { findCandidates } from "./find-candidates.js";

@@ -6,7 +6,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { createTestRepo, repoTemplate, type TestRepo } from "@tulis/testkit";
+import {
+  createTestRepo,
+  repoTemplate,
+  type TestRepo,
+} from "@tulis-app/testkit";
 import {
   afterAll,
   afterEach,
@@ -41,8 +45,8 @@ const builds = vi.hoisted(
   }),
 );
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     readCommitDate: (

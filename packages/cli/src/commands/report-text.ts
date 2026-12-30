@@ -16,7 +16,7 @@ import {
   type ReportCategory,
   type ReportDimension,
   type ReportValue,
-} from "@tulis/pena";
+} from "@tulis-app/pena";
 import { formatCount, shortCommit } from "../format.js";
 import {
   columnLines,

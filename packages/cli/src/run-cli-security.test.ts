@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { TestRepo } from "@tulis/testkit";
+import type { TestRepo } from "@tulis-app/testkit";
 import { notGitRepoMessage } from "./messages.js";
 import { runCli } from "./run-cli.js";
 import { PLAIN_STYLE } from "./style.js";

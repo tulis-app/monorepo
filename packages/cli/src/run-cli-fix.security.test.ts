@@ -1,7 +1,7 @@
 import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { runCli } from "./run-cli.js";
 import { capture, checkPageText, repoForCheck } from "./test-support.js";
 
@@ -13,8 +13,8 @@ const hook: { beforeSave: (() => void) | undefined } = vi.hoisted(() => ({
   beforeSave: undefined,
 }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...actual,
     writePageFile: (

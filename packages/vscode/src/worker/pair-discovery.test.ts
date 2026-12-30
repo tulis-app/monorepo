@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTestRepo, type TestRepo } from "@tulis/testkit";
+import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allTurnsDone, makeTurns } from "../test-support/turns.js";
 import { createPairAnswerer } from "./pair-answerer.js";
@@ -10,8 +10,8 @@ import type { PairsOutcome, WordPair } from "./team-messages.js";
 
 const control = vi.hoisted(() => ({ historyFails: false }));
 
-vi.mock("@tulis/pena", async (importOriginal) => {
-  const pena = await importOriginal<typeof import("@tulis/pena")>();
+vi.mock("@tulis-app/pena", async (importOriginal) => {
+  const pena = await importOriginal<typeof import("@tulis-app/pena")>();
   return {
     ...pena,
     runHistoryPass: (
