@@ -24,6 +24,7 @@
     "seeds:apply": "node scripts/seeds/main.ts",
     "build:extension": "node scripts/extension/main.ts",
     "check:extension": "node scripts/extension/check-main.ts",
+    "check:vsix": "node scripts/extension/vsix-main.ts",
     "check:packages": "node scripts/packages/main.ts"
   },
   "devDependencies": {
@@ -32,8 +33,10 @@
     "@tulis-app/pena": "workspace:*",
     "@tulis-app/testkit": "workspace:*",
     "@types/node": "22.20.5",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "eslint": "10.15.0",
+    "ovsx": "1.5.0",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0",

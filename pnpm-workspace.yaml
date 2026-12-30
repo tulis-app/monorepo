@@ -11,5 +11,7 @@ strictDepBuilds: true
 allowBuilds:
   # esbuild's script only speeds up its command line start; it works without it.
   esbuild: false
+  # Its script fetches the signing program; we never sign on our machines.
+  "@vscode/vsce-sign": false
 # Only install versions published at least 7 days ago (minutes).
 minimumReleaseAge: 10080

@@ -1,6 +1,9 @@
 // Opens a real VS Code window with an empty throwaway profile on a small
 // sample docs repo, once untrusted and once trusted, and checks that the built
 // extension loads and works. A third window is used with real clicks.
+//
+// With --vsix <file>, installs that file into the throwaway profile instead,
+// and runs the trusted window's checks against the installed copy.
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +12,12 @@ import { pathToFileURL } from "node:url";
 import { createTestRepo, type TestRepo } from "@tulis-app/testkit";
 import { build, type Plugin } from "esbuild";
 import { bundleExtension, REPO_ROOT } from "./bundle.ts";
+import {
+  installVsix,
+  vsixOption,
+  writeEmptyHost,
+  type Vsix,
+} from "./check-installed.ts";
 import type { ClickSettings } from "./check-click-window.ts";
 import { driveClicks, type ClickResult } from "./check-clicks.ts";
 import {
@@ -67,6 +76,7 @@ function builtFile(name: string, file: string): Plugin {
 async function packChecks(
   temp: string,
   settings: WindowSettings,
+  dist: string,
 ): Promise<string> {
   const shared = { bundle: true, platform: "node", target: "node22" } as const;
   await build({
@@ -75,12 +85,12 @@ async function packChecks(
     entryPoints: [join(REPO_ROOT, "scripts", "extension", "check-worker.ts")],
     outfile: settings.workerFile,
     plugins: [
-      builtFile("tulis:engine", join(DIST, "bundle", "engine", "index.js")),
+      builtFile("tulis:engine", join(dist, "bundle", "engine", "index.js")),
     ],
     logLevel: "warning",
   });
   const tests = join(temp, "window.cjs");
-  const timed = await writeTimedStarter(DIST, join(temp, "timed"));
+  const timed = await writeTimedStarter(dist, join(temp, "timed"));
   await build({
     ...shared,
     format: "cjs",
@@ -160,6 +170,8 @@ interface WindowRun {
   readonly stopped: AbortSignal;
   /** How many of the sample pages write "e-mail". */
   readonly hyphenated: number;
+  /** When set, this file is installed and checked, not the source folder. */
+  readonly vsix?: Vsix;
 }
 
 /** The throwaway things one window is opened with. */
@@ -178,6 +190,10 @@ interface Throwaway {
 interface WindowPlan {
   /** The packed file VS Code runs inside the window. */
   readonly tests: string;
+  /** The extension VS Code loads from a folder. Default: the source one. */
+  readonly extension?: string;
+  /** Rows of checks made before the window opened. */
+  readonly before?: readonly Row[];
   /** When set, the window is also driven from outside. */
   readonly pipe?: (pipe: DebugPipe, closed: AbortSignal) => void;
   /** Read once VS Code has closed. */
@@ -209,14 +225,7 @@ async function inWindow(
     const pages = await addSamplePages(repo, hyphenated);
     // The names VS Code itself uses inside a portable folder.
     const userData = join(temp, "user-data");
-    const { tests, pipe, result } = await plan({
-      temp,
-      repo,
-      pages,
-      userData,
-      signal,
-      remove: (other) => others.push(other),
-    });
+    // Before the plan, which may start VS Code to install the extension.
     await mkdir(join(userData, "User"), { recursive: true });
     // When this folder is there, VS Code keeps its temp files in it.
     await mkdir(join(temp, "tmp"));
@@ -224,12 +233,20 @@ async function inWindow(
       join(userData, "User", "settings.json"),
       JSON.stringify(PROFILE_SETTINGS, null, 2),
     );
+    const { tests, extension, before, pipe, result } = await plan({
+      temp,
+      repo,
+      pages,
+      userData,
+      signal,
+      remove: (other) => others.push(other),
+    });
 
     const gone = new AbortController();
     const closed = await runProgram({
       program,
       args: launchArgs({
-        extension: EXTENSION,
+        extension: extension ?? EXTENSION,
         tests,
         userData,
         extensions: join(temp, "extensions"),
@@ -252,6 +269,7 @@ async function inWindow(
     gone.abort();
     const { heading, rows: found, about } = await result();
     const rows = [
+      ...(before ?? []),
       ...found,
       closed,
       checkKeptApart(temp),
@@ -280,6 +298,14 @@ async function inWindow(
   }
 }
 
+async function install(program: string, vsix: Vsix, temp: string) {
+  const product = findProduct(program);
+  if (product === undefined) {
+    throw new Error("VS Code's product file was not found.");
+  }
+  return installVsix({ program, product, vsix, temp });
+}
+
 function checkWindow(options: Shared, trust: Trust): Promise<Row[]> {
   // Two of the pages, so that there is also a weaker habit to find.
   const run: WindowRun = { ...options, trust, hyphenated: 2 };
@@ -290,7 +316,12 @@ function checkWindow(options: Shared, trust: Trust): Promise<Row[]> {
     await noMain.commit({ message: "Add docs", files: { "a.md": "# A\n" } });
     const notRepo = join(temp, "plain");
     await mkdir(notRepo);
+    const installed =
+      options.vsix === undefined
+        ? undefined
+        : await install(options.program, options.vsix, temp);
     const settings: WindowSettings = {
+      installed: installed?.folder,
       resultFile: join(temp, "result.json"),
       workerFile: join(temp, "worker.mjs"),
       folder: repo.dir,
@@ -301,7 +332,17 @@ function checkWindow(options: Shared, trust: Trust): Promise<Row[]> {
       trust,
     };
     return {
-      tests: await packChecks(temp, settings),
+      tests: await packChecks(
+        temp,
+        settings,
+        installed === undefined ? DIST : join(installed.folder, "dist"),
+      ),
+      ...(installed === undefined
+        ? {}
+        : {
+            extension: await writeEmptyHost(join(temp, "host")),
+            before: [installed.row],
+          }),
       result: async () => {
         const text = await readSmallFile(settings.resultFile);
         const report = text === undefined ? undefined : parseReport(text);
@@ -360,7 +401,11 @@ function checkClicks(options: Shared): Promise<Row[]> {
   });
 }
 
-async function check(program: string, keep: boolean): Promise<number> {
+async function check(
+  program: string,
+  keep: boolean,
+  vsix: Vsix | undefined,
+): Promise<number> {
   const stopper = new AbortController();
   const interrupt = (): void => {
     stopper.abort();
@@ -369,8 +414,11 @@ async function check(program: string, keep: boolean): Promise<number> {
   process.on("SIGTERM", interrupt);
   process.on("SIGHUP", interrupt);
   try {
-    await bundleExtension();
     const shared = { program, keep, stopped: stopper.signal };
+    if (vsix !== undefined) {
+      return exitCodeFor(await checkWindow({ ...shared, vsix }, "trusted"));
+    }
+    await bundleExtension();
     // One after the other: two windows at once would skew the start time.
     const untrusted = await checkWindow(shared, "untrusted");
     const trusted = await checkWindow(shared, "trusted");
@@ -389,15 +437,19 @@ function foldersIn(folder: string): string[] {
     .map((entry) => entry.name);
 }
 
+function findProduct(program: string): string | undefined {
+  return findProductFile({
+    program: realpathSync(program),
+    platform: process.platform,
+    foldersIn,
+    exists: existsSync,
+  });
+}
+
 /** The text of the program's product file, when there is one to be read. */
 async function readProduct(program: string): Promise<string | undefined> {
   try {
-    const file = findProductFile({
-      program: realpathSync(program),
-      platform: process.platform,
-      foldersIn,
-      exists: existsSync,
-    });
+    const file = findProduct(program);
     return file === undefined ? undefined : await readSmallFile(file);
   } catch {
     return undefined;
@@ -423,7 +475,12 @@ if (program === undefined) {
   process.exitCode = 2;
 } else {
   try {
-    process.exitCode = await check(program, process.argv.includes("--keep"));
+    const args = process.argv.slice(2);
+    process.exitCode = await check(
+      program,
+      args.includes("--keep"),
+      vsixOption(args),
+    );
   } catch (error) {
     console.error(`The check could not run: ${oneLine(String(error), 500)}`);
     process.exitCode = 1;

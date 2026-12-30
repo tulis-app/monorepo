@@ -46,12 +46,16 @@ export function npmProgram(
   return { file: node, first: [found] };
 }
 
-/** Runs a program with no shell, and resolves with what it printed. */
+/**
+ * Runs a program with no shell, and resolves with what it printed. `warned`
+ * is given what it wrote to standard error on a run that went well.
+ */
 export function run(
   program: Program,
   args: readonly string[],
   cwd: string,
   env: NodeJS.ProcessEnv = process.env,
+  warned?: (stderr: string) => void,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -60,6 +64,7 @@ export function run(
       { cwd, env, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT_BYTES },
       (error, stdout, stderr) => {
         if (error === null && !child.killed) {
+          warned?.(stderr);
           resolve(stdout);
           return;
         }

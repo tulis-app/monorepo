@@ -34,7 +34,7 @@ describe("the manifest", () => {
       displayName: "Tulis",
       publisher: "tulis-app",
       description: "See where a page drifts from your docs' house style.",
-      version: "0.0.0",
+      version: "1.0.0",
       private: true,
       license: "FSL-1.1-MIT",
       type: "module",
@@ -44,9 +44,49 @@ describe("the manifest", () => {
     });
   });
 
+  it("has what its Marketplace and Open VSX pages show", () => {
+    const issues = "https://github.com/tulis-app/monorepo/issues";
+    expect(manifest).toMatchObject({
+      icon: "media/icon.png",
+      homepage: "https://tulis-app.com",
+      repository: {
+        type: "git",
+        url: "git+https://github.com/tulis-app/monorepo.git",
+        directory: "packages/vscode",
+      },
+      bugs: { url: issues },
+      qna: issues,
+      pricing: "Free",
+      galleryBanner: { color: "#1b1c1b", theme: "dark" },
+    });
+    expect(manifest["keywords"]).toEqual([
+      "docs",
+      "documentation",
+      "technical writing",
+      "house style",
+      "style guide",
+      "markdown",
+      "mdx",
+      "consistency",
+      "docs as code",
+    ]);
+  });
+
+  it("packs only the built files, the licences and two pictures", () => {
+    expect(manifest["files"]).toEqual([
+      "dist/bundle/**",
+      "dist/seeds/**",
+      "LICENSE",
+      "dist/third-party-licenses.txt",
+      "media/icon.png",
+      "media/tulis.svg",
+    ]);
+  });
+
   it("has no other fields, such as scripts or preview API requests", () => {
     expect(Object.keys(manifest).sort()).toEqual([
       "activationEvents",
+      "bugs",
       "capabilities",
       "categories",
       "contributes",
@@ -55,11 +95,19 @@ describe("the manifest", () => {
       "displayName",
       "engines",
       "extensionKind",
+      "files",
+      "galleryBanner",
+      "homepage",
+      "icon",
+      "keywords",
       "license",
       "main",
       "name",
+      "pricing",
       "private",
       "publisher",
+      "qna",
+      "repository",
       "type",
       "version",
     ]);

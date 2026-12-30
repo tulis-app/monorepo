@@ -70,6 +70,8 @@ jobs:
         run: pnpm test
       - name: Check the packages
         run: pnpm check:packages
+      - name: Check the VS Code package
+        run: pnpm check:vsix
 
   website:
     name: Website
@@ -248,6 +250,10 @@ jobs:
         run: test "$(jq -r .version "$RUNNER_TEMP/vscode/resources/app/product.json")" = "$VERSION"
       - name: Check the extension in VS Code
         run: TULIS_VSCODE="$RUNNER_TEMP/vscode/code" xvfb-run --auto-servernum --server-args='-screen 0 1280x960x24' pnpm check:extension
+      - name: Pack the extension
+        run: pnpm check:vsix --out "$RUNNER_TEMP/vsix"
+      - name: Check the installed extension in VS Code
+        run: TULIS_VSCODE="$RUNNER_TEMP/vscode/code" xvfb-run --auto-servernum --server-args='-screen 0 1280x960x24' pnpm check:extension --vsix "$RUNNER_TEMP/vsix/tulis.vsix"
 
   smoke-windows:
     # The same check on Windows. The names stay the same when the versions
@@ -321,3 +327,7 @@ jobs:
           test "$(jq -j .version "${files[0]}")" = "$VERSION"
       - name: Check the extension in VS Code
         run: TULIS_VSCODE="$(cygpath -w "$RUNNER_TEMP/vscode/Code.exe")" pnpm check:extension
+      - name: Pack the extension
+        run: pnpm check:vsix --out "$(cygpath -w "$RUNNER_TEMP/vsix")"
+      - name: Check the installed extension in VS Code
+        run: TULIS_VSCODE="$(cygpath -w "$RUNNER_TEMP/vscode/Code.exe")" pnpm check:extension --vsix "$(cygpath -w "$RUNNER_TEMP/vsix/tulis.vsix")"

@@ -5,6 +5,7 @@ import {
   findAuditProblems,
   findOldestGitProblems,
   findSmokeProblems,
+  findTestJobProblems,
   findUnpinnedActions,
   findWindowsSmokeProblems,
   findWritePermissions,
@@ -313,6 +314,56 @@ describe("findOldestGitProblems", () => {
   });
 });
 
+describe("findTestJobProblems", () => {
+  const runsOn = "    runs-on: ${{ matrix.os }}\n";
+  const strategy = "the strategy must be exactly:";
+
+  it.each([
+    [
+      runsOn,
+      "    runs-on: ubuntu-latest\n",
+      [
+        "not allowed in the test job: runs-on: ubuntu-latest",
+        "the test job must keep: runs-on: ${{ matrix.os }}",
+      ],
+    ],
+    [
+      runsOn,
+      `${runsOn}    if: false\n`,
+      ["not allowed in the test job: if: false"],
+    ],
+    [
+      runsOn,
+      `${runsOn}    continue-on-error: true\n`,
+      ["not allowed in the test job: continue-on-error: true"],
+    ],
+    [
+      "timeout-minutes: 40",
+      "timeout-minutes: 1",
+      [
+        "not allowed in the test job: timeout-minutes: 1",
+        "the test job must keep: timeout-minutes: 40",
+      ],
+    ],
+    [", windows-latest", "", [strategy]],
+    ["fail-fast: false\n", "fail-fast: true\n", [strategy]],
+    ["run: pnpm test\n", "run: pnpm test || true\n", [onlyStep("Run tests")]],
+    [
+      "run: pnpm check:vsix\n",
+      "run: pnpm check:vsix\n        if: false\n",
+      [onlyStep("Check the VS Code package")],
+    ],
+    [
+      "      - name: Check the packages\n        run: pnpm check:packages\n",
+      "",
+      [wrongSteps],
+    ],
+  ])("reports %j changed to %j", (from, to, expected) => {
+    const changed = inJob("test", [from, to]);
+    expect(headings(findTestJobProblems(changed))).toEqual(expected);
+  });
+});
+
 describe("findSmokeProblems", () => {
   const problemsOf = (text: string, engines = ENGINES): string[] =>
     headings(findSmokeProblems(text, engines));
@@ -415,6 +466,21 @@ describe("findSmokeProblems", () => {
     ]);
   });
 
+  it("reports a weakened or removed check of the packed extension", () => {
+    const weakened = changedJob([
+      '--vsix "$RUNNER_TEMP/vsix/tulis.vsix"\n',
+      '--vsix "$RUNNER_TEMP/vsix/tulis.vsix" || true\n',
+    ]);
+    expect(problemsOf(weakened)).toEqual([
+      onlyStep("Check the installed extension in VS Code"),
+    ]);
+    const removed = changedJob([
+      '      - name: Pack the extension\n        run: pnpm check:vsix --out "$RUNNER_TEMP/vsix"\n',
+      "",
+    ]);
+    expect(problemsOf(removed)).toEqual([wrongSteps]);
+  });
+
   it("reports an added step", () => {
     const unpack = "      - name: Unpack VS Code\n";
     const changed = changedJob([unpack, `      - run: echo\n${unpack}`]);
@@ -442,7 +508,7 @@ describe("findWindowsSmokeProblems", () => {
     const titles = [...job.matchAll(/^ {6}- name: (.*)$/gm)].map(
       (match) => match[1] ?? "",
     );
-    expect(titles).toHaveLength(11);
+    expect(titles).toHaveLength(13);
     const set = "        env: { GITHUB_ACTIONS: 'true' }";
     const changed = edit(real, [
       job,
@@ -466,6 +532,7 @@ describe("findWindowsSmokeProblems", () => {
 describe.each([
   ["checks", findAuditProblems],
   ["oldest-git", findOldestGitProblems],
+  ["test", findTestJobProblems],
   ["smoke", (text: string) => findSmokeProblems(text, ENGINES)],
   ["smoke-windows", (text: string) => findWindowsSmokeProblems(text, ENGINES)],
 ] as const)("the guard of the job %s", (key, findProblems) => {

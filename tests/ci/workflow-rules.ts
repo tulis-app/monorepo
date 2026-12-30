@@ -229,24 +229,6 @@ export function findAuditProblems(text: string): string[] {
   return problems;
 }
 
-// The job that must also prove the npm packages install and run.
-const TEST_JOB = "Test (${{ matrix.os }})";
-
-/** Why the npm packages might not be checked on every system. */
-export function findPackageCheckProblems(text: string): string[] {
-  const job = findJob(codeLines(text), TEST_JOB);
-  if (job === null) return [`no job named "${TEST_JOB}"`];
-  const name = "Check the packages";
-  const at = job.findIndex((line) => line.trim() === `- name: ${name}`);
-  if (at === -1) return [`no step named "${name}"`];
-  const problem = findCommandProblem(
-    blockUnder(job, at),
-    name,
-    "pnpm check:packages",
-  );
-  return problem === null ? [] : [problem];
-}
-
 /** The job's steps, each as its `- ` line and the lines under it. */
 function stepsOf(job: readonly string[]): { title: string; body: string[] }[] {
   const all = blockUnder(job, job.indexOf("    steps:"));
@@ -355,30 +337,35 @@ const action = (name: string): RegExp =>
 
 const versionEnv = ["env:", "VERSION: ${{ matrix.version }}"];
 
-/** The steps up to the unpacked download, which both jobs take alike. */
+/** The first steps, which the test job and both smoke jobs take alike. */
+const SETUP_STEPS: readonly Step[] = [
+  {
+    name: "Check out the code",
+    body: [action("actions/checkout"), "with:", "persist-credentials: false"],
+  },
+  {
+    name: "Set up pnpm (version from package.json)",
+    body: [action("pnpm/action-setup")],
+  },
+  {
+    name: "Set up Node (version from .node-version)",
+    body: [
+      action("actions/setup-node"),
+      "with:",
+      "node-version-file: .node-version",
+      "package-manager-cache: false",
+    ],
+  },
+  {
+    name: "Install dependencies",
+    body: ["run: pnpm install --frozen-lockfile"],
+  },
+];
+
+/** The steps up to the unpacked download, which both smoke jobs take alike. */
 function downloadSteps(file: string, platform: string): Step[] {
   return [
-    {
-      name: "Check out the code",
-      body: [action("actions/checkout"), "with:", "persist-credentials: false"],
-    },
-    {
-      name: "Set up pnpm (version from package.json)",
-      body: [action("pnpm/action-setup")],
-    },
-    {
-      name: "Set up Node (version from .node-version)",
-      body: [
-        action("actions/setup-node"),
-        "with:",
-        "node-version-file: .node-version",
-        "package-manager-cache: false",
-      ],
-    },
-    {
-      name: "Install dependencies",
-      body: ["run: pnpm install --frozen-lockfile"],
-    },
+    ...SETUP_STEPS,
     {
       name: "Type check (also builds what the window check needs)",
       body: ["run: pnpm typecheck"],
@@ -466,6 +453,18 @@ const LINUX_SMOKE: SmokeJob = {
           "--server-args='-screen 0 1280x960x24' pnpm check:extension",
       ],
     },
+    {
+      name: "Pack the extension",
+      body: ['run: pnpm check:vsix --out "$RUNNER_TEMP/vsix"'],
+    },
+    {
+      name: "Check the installed extension in VS Code",
+      body: [
+        'run: TULIS_VSCODE="$RUNNER_TEMP/vscode/code" xvfb-run --auto-servernum ' +
+          "--server-args='-screen 0 1280x960x24' pnpm check:extension " +
+          '--vsix "$RUNNER_TEMP/vsix/tulis.vsix"',
+      ],
+    },
   ],
 };
 
@@ -522,6 +521,17 @@ const WINDOWS_SMOKE: SmokeJob = {
         'run: TULIS_VSCODE="$(cygpath -w "$RUNNER_TEMP/vscode/Code.exe")" pnpm check:extension',
       ],
     },
+    {
+      name: "Pack the extension",
+      body: ['run: pnpm check:vsix --out "$(cygpath -w "$RUNNER_TEMP/vsix")"'],
+    },
+    {
+      name: "Check the installed extension in VS Code",
+      body: [
+        'run: TULIS_VSCODE="$(cygpath -w "$RUNNER_TEMP/vscode/Code.exe")" ' +
+          'pnpm check:extension --vsix "$(cygpath -w "$RUNNER_TEMP/vsix/tulis.vsix")"',
+      ],
+    },
   ],
 };
 
@@ -573,9 +583,9 @@ function findEngineProblems(
       ];
 }
 
-/** What is wrong with the steps of a smoke job. */
-function findSmokeStepProblems(
-  { steps: expected }: SmokeJob,
+/** What is wrong when a job's steps are not exactly these. */
+function findStepProblems(
+  expected: readonly Step[],
   job: readonly string[],
 ): string[] {
   const steps = stepsOf(job);
@@ -627,7 +637,7 @@ function findSmokeJobProblems(
     ...findDefaultsProblems(description, job),
     ...findSmokeMatrixProblems(description, strategy),
     ...findEngineProblems(strategy, engines),
-    ...findSmokeStepProblems(description, job),
+    ...findStepProblems(description.steps, job),
     ...findOtherPaths(job, `path: ${cachedPath}`, "file"),
   ];
 }
@@ -646,6 +656,52 @@ export function findWindowsSmokeProblems(
   engines: string,
 ): string[] {
   return findSmokeJobProblems(WINDOWS_SMOKE, text, engines);
+}
+
+// The job that runs all tests and packs what is released, on every system.
+const TEST_JOB = "Test (${{ matrix.os }})";
+const TEST_JOB_KEYS = [
+  `name: ${TEST_JOB}`,
+  "strategy:",
+  "runs-on: ${{ matrix.os }}",
+  "timeout-minutes: 40",
+  "steps:",
+];
+const TEST_STRATEGY = [
+  "fail-fast: false",
+  "matrix:",
+  "os: [ubuntu-latest, windows-latest, macos-latest]",
+].join("\n");
+const TEST_STEPS: readonly Step[] = [
+  ...SETUP_STEPS,
+  { name: "Type check", body: ["run: pnpm typecheck"] },
+  { name: "Run tests", body: ["run: pnpm test"] },
+  { name: "Check the packages", body: ["run: pnpm check:packages"] },
+  { name: "Check the VS Code package", body: ["run: pnpm check:vsix"] },
+];
+
+/**
+ * Why the tests, the npm packages or the VS Code package might not be checked
+ * on every system, or might fail without failing the build.
+ */
+export function findTestJobProblems(text: string): string[] {
+  const lines = codeLines(text);
+  const job = findJob(lines, TEST_JOB);
+  if (job === null) return [`no job named "${TEST_JOB}"`];
+  const keys = linesAt(job, 4);
+  return [
+    ...findFileOverrides(lines),
+    ...keys
+      .filter((line) => !TEST_JOB_KEYS.includes(line))
+      .map((line) => `not allowed in the test job: ${line}`),
+    ...TEST_JOB_KEYS.filter((line) => !keys.includes(line)).map(
+      (line) => `the test job must keep: ${line}`,
+    ),
+    ...(underKey(job, "strategy:").join("\n") === TEST_STRATEGY
+      ? []
+      : [`the strategy must be exactly:\n${TEST_STRATEGY}`]),
+    ...findStepProblems(TEST_STEPS, job),
+  ];
 }
 
 // How the website is built and checked, for a pull request and for publishing.
@@ -695,10 +751,11 @@ export function findWebsiteProblems(text: string): string[] {
   ];
 }
 
-// The only workflows that may write: they publish the website and the npm
-// packages.
+// The only workflows that may write: they publish the website, the npm packages
+// and the extension.
 export const PUBLISH_FILE = "publish-site.yml";
 export const RELEASE_FILE = "release-npm.yml";
+export const EXTENSION_RELEASE_FILE = "release-extension.yml";
 
 // The whole file, comments and blank lines left out. Its only trigger is a
 // person, the build runs only on main, and the one job that may write holds one
@@ -806,10 +863,123 @@ const RELEASE_WORKFLOW: readonly string[] = [
   "        run: npm stage publish ./cli.tgz --ignore-scripts --access public",
 ];
 
+// Its only trigger is a person, the extension is packed only from main, and
+// the two jobs that may ask for the identity wait for approval, run no script
+// of the repo and publish the checked file.
+const EXTENSION_RELEASE_WORKFLOW: readonly string[] = [
+  "name: Release the extension",
+  "on:",
+  "  workflow_dispatch:",
+  "permissions:",
+  "  contents: read",
+  "concurrency:",
+  "  group: extension-release",
+  "  cancel-in-progress: false",
+  "jobs:",
+  "  build:",
+  "    name: Build and check the extension",
+  "    if: github.ref == 'refs/heads/main'",
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 20",
+  "    steps:",
+  "      - name: Check out the code",
+  "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+  "        with:",
+  "          persist-credentials: false",
+  "      - name: Set up pnpm (version from package.json)",
+  "        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
+  "      - name: Set up Node (version from .node-version)",
+  "        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+  "        with:",
+  "          node-version-file: .node-version",
+  "          package-manager-cache: false",
+  "      - name: Install dependencies",
+  "        run: pnpm install --frozen-lockfile",
+  "      - name: Type check",
+  "        run: pnpm typecheck",
+  "      - name: Audit production dependencies",
+  "        run: pnpm audit --prod --audit-level high",
+  "      - name: Audit development tools",
+  "        run: pnpm audit --audit-level high",
+  "      - name: Pack and check the extension",
+  '        run: pnpm check:vsix --out "$RUNNER_TEMP/vsix"',
+  "      - name: Keep the checked extension for release",
+  "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
+  "        with:",
+  "          name: vscode-extension",
+  "          path: ${{ runner.temp }}/vsix/tulis.vsix",
+  "          if-no-files-found: error",
+  "          retention-days: 7",
+  "  marketplace:",
+  "    name: Publish to the VS Code Marketplace",
+  "    needs: build",
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 10",
+  "    permissions:",
+  "      contents: read",
+  "      id-token: write",
+  "    environment: extension-shops",
+  "    steps:",
+  "      - name: Check out the code",
+  "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+  "        with:",
+  "          persist-credentials: false",
+  "      - name: Set up pnpm (version from package.json)",
+  "        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
+  "      - name: Set up Node (version from .node-version)",
+  "        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+  "        with:",
+  "          node-version-file: .node-version",
+  "          package-manager-cache: false",
+  "      - name: Install the publishing tool",
+  "        run: pnpm install --frozen-lockfile --ignore-scripts",
+  "      - name: Fetch the checked extension",
+  "        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
+  "        with:",
+  "          name: vscode-extension",
+  "          path: ${{ runner.temp }}/vsix",
+  "      - name: Publish to the VS Code Marketplace",
+  '        run: ./node_modules/.bin/vsce publish --oidc --packagePath "$RUNNER_TEMP/vsix/tulis.vsix"',
+  "  open-vsx:",
+  "    name: Publish to Open VSX",
+  "    needs: build",
+  "    runs-on: ubuntu-latest",
+  "    timeout-minutes: 10",
+  "    permissions:",
+  "      contents: read",
+  "      id-token: write",
+  "    environment: extension-shops",
+  "    steps:",
+  "      - name: Check out the code",
+  "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+  "        with:",
+  "          persist-credentials: false",
+  "      - name: Set up pnpm (version from package.json)",
+  "        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
+  "      - name: Set up Node (version from .node-version)",
+  "        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+  "        with:",
+  "          node-version-file: .node-version",
+  "          package-manager-cache: false",
+  "      - name: Install the publishing tool",
+  "        run: pnpm install --frozen-lockfile --ignore-scripts",
+  "      - name: Fetch the checked extension",
+  "        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
+  "        with:",
+  "          name: vscode-extension",
+  "          path: ${{ runner.temp }}/vsix",
+  "      - name: Publish to Open VSX",
+  '        run: ./node_modules/.bin/ovsx publish "$RUNNER_TEMP/vsix/tulis.vsix" --trusted-publishing',
+];
+
 /** The reviewed text of each workflow that may write. */
 const REVIEWED = new Map([
   [PUBLISH_FILE, { name: "PUBLISH_WORKFLOW", lines: PUBLISH_WORKFLOW }],
   [RELEASE_FILE, { name: "RELEASE_WORKFLOW", lines: RELEASE_WORKFLOW }],
+  [
+    EXTENSION_RELEASE_FILE,
+    { name: "EXTENSION_RELEASE_WORKFLOW", lines: EXTENSION_RELEASE_WORKFLOW },
+  ],
 ]);
 
 /** Why a publishing workflow is not exactly the one that was reviewed. */
@@ -839,8 +1009,8 @@ export function findPublishProblems(
 }
 
 /**
- * Write permissions a workflow may not have. The publishing workflow may have
- * those of its publish job, and only while the whole file is as reviewed.
+ * Write permissions a workflow may not have. A publishing workflow may have
+ * those of its publishing jobs, and only while the whole file is as reviewed.
  */
 export function findForbiddenWrites(
   file: string,

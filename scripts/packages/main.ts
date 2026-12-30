@@ -11,10 +11,11 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findFileProblems } from "./check-files.ts";
 import { field, findManifestProblems } from "./check-manifest.ts";
+import { listFiles, outFolder } from "./folders.ts";
 import { pnpmProgram, run } from "./programs.ts";
 import { readTarball, type TarEntry } from "./tarball.ts";
 import { tryInstall } from "./try-install.ts";
@@ -31,35 +32,6 @@ interface Packed {
   readonly tarball: string;
   readonly manifest: unknown;
   readonly problems: readonly string[];
-}
-
-function outFolder(args: readonly string[]): string | undefined {
-  const rest = args[0] === "--" ? args.slice(1) : args;
-  if (rest.length === 0) return undefined;
-  const [flag, folder, ...more] = rest;
-  if (flag !== "--out" || folder === undefined || more.length > 0) {
-    throw new Error("Usage: pnpm check:packages [--out <folder>]");
-  }
-  const out = resolve(folder);
-  const stats = lstatSync(out, { throwIfNoEntry: false });
-  if (
-    stats !== undefined &&
-    (!stats.isDirectory() || readdirSync(out).length > 0)
-  ) {
-    throw new Error(`${out} must not exist, or be an empty folder.`);
-  }
-  return out;
-}
-
-function listFiles(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      relative(folder, join(entry.parentPath, entry.name)).replaceAll(
-        "\\",
-        "/",
-      ),
-    );
 }
 
 function manifestIn(entries: readonly TarEntry[]): unknown {
@@ -149,7 +121,10 @@ async function checkPackages(temp: string, out: string | undefined) {
 }
 
 try {
-  const out = outFolder(process.argv.slice(2));
+  const out = outFolder(
+    process.argv.slice(2),
+    "pnpm check:packages [--out <folder>]",
+  );
   const temp = mkdtempSync(join(tmpdir(), "tulis-packages-"));
   try {
     await checkPackages(temp, out);

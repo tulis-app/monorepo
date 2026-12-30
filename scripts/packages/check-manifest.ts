@@ -1,6 +1,6 @@
 import { shown } from "./check-files.ts";
 
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+export const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const DEPENDENCY_KEYS = [
   "dependencies",
   "devDependencies",
