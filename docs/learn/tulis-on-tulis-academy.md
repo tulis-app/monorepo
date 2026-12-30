@@ -10,14 +10,14 @@ This is one small docs set, written by people who know the tool. It shows how Tu
 
 ## The numbers
 
-We measured on 28 December 2026, with every page checked in full. The numbers change as the pages do. The home page isn't counted, because Tulis leaves out `README.md` files by default.
+We measured the **Before our edits** column on 28 December 2026. We measured the **After our edits** column on 30 December 2026, after we added one more page besides this one. Both times, every page was checked in full. The numbers change as the pages do. The home page isn't counted, because Tulis leaves out `README.md` files by default.
 
 | Measure                    | Before our edits | After our edits |
 | -------------------------- | ---------------- | --------------- |
-| Docs read                  | 24               | 25              |
-| Conventions learned        | 16               | 17              |
+| Docs read                  | 24               | 26              |
+| Conventions learned        | 16               | 19              |
 | Checks with no clear style | 2                | 1               |
-| Pages checked              | 24               | 25              |
+| Pages checked              | 24               | 26              |
 | Flags                      | 9                | 16              |
 | **Strong** flags           | 2                | 2               |
 | **Hint** flags             | 7                | 14              |
@@ -48,8 +48,8 @@ These are some of the rows from `tulis report --format markdown`. **Share** is h
 | **Purpose clause position** | Purpose first           | 89%   | 41 of 46   |
 | **Procedure introduction**  | No clear style          | 78%   | 21 of 27   |
 | **Page title case**         | Sentence case           | 95%   | 19 of 20   |
-| **Lower heading case**      | Sentence case           | 99%   | 181 of 182 |
-| **Heading end punctuation** | No punctuation          | 100%  | 261 of 261 |
+| **Lower heading case**      | Sentence case           | 99%   | 182 of 183 |
+| **Heading end punctuation** | No punctuation          | 100%  | 263 of 263 |
 | **Step numbering**          | Sequential (`1. 2. 3.`) | 100%  | 29 of 29   |
 | **Step end punctuation**    | Period                  | 100%  | 56 of 56   |
 | **Step opening**            | Imperative verb         | 97%   | 83 of 86   |

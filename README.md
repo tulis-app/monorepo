@@ -3,7 +3,7 @@
 The source code of Tulis, which checks new docs against the house style in the docs a team has already published.
 
 - **New to Tulis?** Read [what it does and how often it's right](https://github.com/tulis-app).
-- **Want to use it?** Read [Tulis Academy](docs/README.md).
+- **Want to use it?** Read [Tulis Academy](https://tulis-app.com/academy/).
 
 Get Tulis for [VS Code](https://marketplace.visualstudio.com/items?itemName=tulis-app.tulis), for [other editors based on VS Code](https://open-vsx.org/extension/tulis-app/tulis), or as a [command line tool](https://www.npmjs.com/package/@tulis-app/cli).
 
