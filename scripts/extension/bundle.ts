@@ -1,9 +1,10 @@
 // Packs the extension's starter file, the engine and Tulis's own pages into
 // plain files that VS Code can load.
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type BuildOptions, type Metafile } from "esbuild";
+import { thirdPartyLicences } from "./third-party-licenses.ts";
 
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -18,7 +19,10 @@ const REQUIRE_BANNER = [
 ].join("\n");
 
 export interface BundleOptions {
-  /** Folder that gets `bundle/` and `seeds/`. Default: the extension's `dist`. */
+  /**
+   * Folder that gets `bundle/`, `seeds/` and `third-party-licenses.txt`.
+   * Default: the extension's `dist`.
+   */
   readonly outDir?: string;
 }
 
@@ -51,6 +55,8 @@ export async function bundleExtension(
   const outDir = resolve(options.outDir ?? join(VSCODE, "dist"));
   const bundleDir = join(outDir, "bundle");
   const seedsDir = join(outDir, "seeds");
+  const licences = join(outDir, "third-party-licenses.txt");
+  await rm(licences, { force: true });
   await rm(bundleDir, { recursive: true, force: true });
   await rm(seedsDir, { recursive: true, force: true });
 
@@ -106,10 +112,15 @@ export async function bundleExtension(
     join(seedsDir, "variants.yaml"),
   );
 
-  return {
+  const result = {
     extension: extension.metafile,
     engine: engine.metafile,
     panel,
     report,
   };
+  await writeFile(
+    licences,
+    await thirdPartyLicences(Object.values(result), { root: REPO_ROOT }),
+  );
+  return result;
 }

@@ -3,11 +3,46 @@
   "displayName": "Tulis",
   "publisher": "tulis-app",
   "description": "See where a page drifts from your docs' house style.",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "license": "FSL-1.1-MIT",
+  "icon": "media/icon.png",
+  "homepage": "https://tulis-app.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tulis-app/monorepo.git",
+    "directory": "packages/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/tulis-app/monorepo/issues"
+  },
+  "qna": "https://github.com/tulis-app/monorepo/issues",
+  "pricing": "Free",
+  "galleryBanner": {
+    "color": "#1b1c1b",
+    "theme": "dark"
+  },
+  "keywords": [
+    "docs",
+    "documentation",
+    "technical writing",
+    "house style",
+    "style guide",
+    "markdown",
+    "mdx",
+    "consistency",
+    "docs as code"
+  ],
   "type": "module",
   "main": "./dist/bundle/extension.js",
+  "files": [
+    "dist/bundle/**",
+    "dist/seeds/**",
+    "LICENSE",
+    "dist/third-party-licenses.txt",
+    "media/icon.png",
+    "media/tulis.svg"
+  ],
   "engines": {
     "vscode": "^1.107.0"
   },

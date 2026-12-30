@@ -14,7 +14,7 @@ const TEST_FILE = /\.test\.(?:ts|js|d\.ts)$/;
 const TEST_SUPPORT = /(?:^|[/-])test-support(?:\/|\.(?:ts|js|d\.ts)$)/;
 const BUILT = /^dist\/(.+?)(?:\.d\.ts|\.js)$/;
 
-function isTestCode(path: string): boolean {
+export function isTestCode(path: string): boolean {
   return TEST_FILE.test(path) || TEST_SUPPORT.test(path);
 }
 

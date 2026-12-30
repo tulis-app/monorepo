@@ -120,8 +120,12 @@ function outputsOf(metafile: Metafile) {
 }
 
 describe("the built files", () => {
-  it("are the starter, the engine, Tulis's own pages and the word list", async () => {
-    expect((await readdir(outDir)).sort()).toEqual(["bundle", "seeds"]);
+  it("are the starter, the engine, Tulis's own pages, the word list and the licences", async () => {
+    expect((await readdir(outDir)).sort()).toEqual([
+      "bundle",
+      "seeds",
+      "third-party-licenses.txt",
+    ]);
     expect((await readdir(join(outDir, "bundle"))).sort()).toEqual([
       "engine",
       "extension.js",
@@ -151,6 +155,19 @@ describe("the built files", () => {
     );
     const copy = await readFile(join(outDir, "seeds", "variants.yaml"));
     expect(copy.equals(source)).toBe(true);
+  });
+
+  it("hold the licence texts of the packed packages", async () => {
+    const text = await readFile(
+      join(outDir, "third-party-licenses.txt"),
+      "utf8",
+    );
+    expect(text).toMatch(/^yaml \d+\.\d+\.\d+\nLicence: ISC$/m);
+    expect(text).toContain("format 0.2.2\nLicence: MIT\n\nMIT License");
+    expect(text).toContain("Copyright 2010 - 2014 Sami Samhuri");
+    expect(text).toContain("Copyright (c) 2017 Bruno Roberto");
+    expect(text).not.toContain("\r");
+    expect(text).not.toContain(resolve(REPO_ROOT));
   });
 
   it("hold the panel's styles byte for byte", async () => {

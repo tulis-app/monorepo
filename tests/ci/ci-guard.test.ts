@@ -6,7 +6,7 @@ import {
   findAuditProblems,
   findForbiddenWrites,
   findOldestGitProblems,
-  findPackageCheckProblems,
+  findTestJobProblems,
   findPublishProblems,
   findSmokeProblems,
   findUnpinnedActions,
@@ -101,14 +101,8 @@ describe("CI guard", () => {
     expect(findOldestGitProblems(readWorkflow("ci.yml"))).toEqual([]);
   });
 
-  it("checks the npm packages on every system", () => {
-    const ci = readWorkflow("ci.yml");
-    expect(findPackageCheckProblems(ci)).toEqual([]);
-    // It must notice a step whose failure is hidden.
-    const run = "run: pnpm check:packages";
-    expect(
-      findPackageCheckProblems(ci.replace(run, `${run} || true`)),
-    ).toHaveLength(1);
+  it("runs the tests and checks the packages on every system", () => {
+    expect(findTestJobProblems(readWorkflow("ci.yml"))).toEqual([]);
   });
 
   it.each([

@@ -35,7 +35,7 @@ describe("the package settings", () => {
       saveExact: true,
       engineStrict: true,
       strictDepBuilds: true,
-      allowBuilds: { esbuild: false },
+      allowBuilds: { esbuild: false, "@vscode/vsce-sign": false },
       minimumReleaseAge: 10080,
     });
   });

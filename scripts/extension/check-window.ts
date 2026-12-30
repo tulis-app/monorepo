@@ -1,6 +1,6 @@
 // Runs inside the VS Code window the check opens. VS Code calls run().
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
 import * as vscode from "vscode";
@@ -67,6 +67,8 @@ export interface WindowSettings {
   readonly noMain: string;
   readonly userData: string;
   readonly trust: Trust;
+  /** The folder the .vsix was installed into, when one is checked. */
+  readonly installed?: string | undefined;
 }
 
 /** Filled in when the check packs this file. */
@@ -1028,8 +1030,14 @@ async function checkPanel(): Promise<void> {
 export async function run(): Promise<void> {
   save(false);
   await check("Extension is found", 5000, () => {
-    const { id } = extension();
-    return Promise.resolve({ ok: true, detail: id });
+    const { id, extensionUri } = extension();
+    const { installed } = CHECK_SETTINGS;
+    // The source folder, or any other copy, would prove nothing.
+    const ok =
+      installed === undefined ||
+      relative(installed, extensionUri.fsPath) === "";
+    const detail = ok ? id : `It runs from ${extensionUri.fsPath}.`;
+    return Promise.resolve({ ok, detail });
   });
   await check("Not started before a page opens", 5000, async () => {
     // Long enough for a start that needs no page to have happened.

@@ -6,9 +6,6 @@ description: Learn how Tulis checks a docs page against the house style in your 
 
 Tulis shows where a new or edited page drifts from your team's house style. It learns that style from the docs you've already published, and shows you the reason for every flag.
 
-> [!NOTE]
-> Tulis isn't released yet, so the install steps don't work until the first release.
-
 To see Tulis at work on these pages, with the numbers, read [Tulis on Tulis Academy](learn/tulis-on-tulis-academy.md).
 
 ## Start here
