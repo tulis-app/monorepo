@@ -10,7 +10,7 @@ You need:
 
 - [Node.js](https://nodejs.org) 22.12 or later.
 - [Git](https://git-scm.com) 2.25 or later.
-- A text editor and a terminal, the app where you enter commands (Terminal on a Mac, PowerShell on Windows).
+- A text editor and a terminal, the app where you enter commands (Terminal on a Mac, Command Prompt on Windows).
 
 The practice repo holds the docs of Jendela, a made-up file sharing service. A repo is a folder of files with its history, and a branch is one version of those files. The main branch has 12 published pages. The branch you'll use adds one page that drifts from the house style on purpose.
 
@@ -21,6 +21,9 @@ In a terminal, enter:
 ```bash
 npm install --global @tulis-app/cli
 ```
+
+> [!NOTE]
+> On Windows, PowerShell may say **running scripts is disabled on this system**. If it does, open Command Prompt and enter the commands there.
 
 ## Get the practice docs
 

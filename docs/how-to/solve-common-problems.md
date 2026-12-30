@@ -8,6 +8,10 @@ Search this page for the message you see. Headings leave out the final full stop
 
 ## Setup and git
 
+### Running scripts is disabled on this system
+
+**Command line.** On Windows, PowerShell may refuse to run the script file that starts `tulis` or `npm`. Open Command Prompt and enter the commands there.
+
 ### Not a git repo. Run Tulis inside your docs repo
 
 **Command line.** Tulis reads your docs through git. Open your docs repo in the terminal. In VS Code, the message is the next one.
