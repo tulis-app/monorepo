@@ -12,7 +12,6 @@ interface Props {
 
 const { home = "/", current } = Astro.props;
 const links = [
-  { text: "How it works", href: "/#how" },
   { text: "Demo", href: "/demo/" },
   { text: "Media", href: "/media/" },
   { text: "Tulis Academy", href: "/academy/" },
@@ -31,27 +30,5 @@ const links = [
 <style>
   .links a[aria-current="page"] {
     text-decoration: underline;
-  }
-
-  /* On phones the links sit closer, so that they stay on one line. */
-  @media (max-width: 699px) {
-    .links {
-      column-gap: 14px;
-    }
-  }
-
-  /*
-   * Here the front page's text column is at its narrowest. Smaller links stay on
-   * one line, and the line height keeps the header as tall as before.
-   */
-  @media (min-width: 700px) and (max-width: 819px) {
-    .links {
-      column-gap: 14px;
-    }
-
-    .links a {
-      font-size: 0.85rem;
-      line-height: 1.52rem;
-    }
   }
 </style>
