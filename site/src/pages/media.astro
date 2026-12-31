@@ -1,0 +1,103 @@
+---
+// The posts about Tulis on LinkedIn, listed in src/content/posts.yaml. Each is
+// shown in LinkedIn's own frame, the one thing loaded from another site.
+import { getCollection } from "astro:content";
+import SiteNav from "../components/SiteNav.astro";
+import Page from "../layouts/Page.astro";
+
+const posts = (await getCollection("posts")).sort((a, b) =>
+  b.data.date.localeCompare(a.data.date),
+);
+const day = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+---
+
+<Page
+  title="Media | Tulis"
+  description="What Khairul Hafis has shared about Tulis on LinkedIn."
+  path="/media/"
+>
+  <header class="wrap sub-head">
+    <SiteNav current="/media/" />
+  </header>
+  <main class="wrap sub">
+    <h1>Media</h1>
+    <p class="lead">What I've shared about Tulis on LinkedIn.</p>
+    <p class="note">These posts load from LinkedIn and the services it uses, which can set cookies and see that you visited.</p>
+    <ul class="posts">
+      {posts.map(({ data }) => (
+        <li>
+          <time datetime={data.date}>{day.format(new Date(data.date))}</time>
+          <div>
+            <h2>{data.title}</h2>
+            <iframe
+              src={`https://www.linkedin.com/embed/feed/update/${data.post}?collapsed=1`}
+              title={`LinkedIn post: ${data.title}`}
+              height={data.height}
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              allowfullscreen
+            />
+            <a href={`https://www.linkedin.com/feed/update/${data.post}/`}>Open on LinkedIn</a>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Page>
+
+<style>
+  .note {
+    margin-top: 12px;
+    font-size: 0.95rem;
+    color: var(--soft);
+  }
+
+  ul {
+    list-style: none;
+    margin: clamp(28px, 4vw, 56px) 0 0;
+    padding: 0;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 40em);
+    gap: 8px 24px;
+    border-top: 1px solid var(--rule);
+    padding-block: 24px;
+  }
+
+  time {
+    padding-top: 0.35em;
+    font-size: 0.95rem;
+    color: var(--soft);
+  }
+
+  h2 {
+    font-size: 1.6rem;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    max-width: 504px;
+    margin-block: 14px 8px;
+    border: 0;
+  }
+
+  li a {
+    display: inline-block;
+    padding-block: 10px;
+  }
+
+  @media (max-width: 699px) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

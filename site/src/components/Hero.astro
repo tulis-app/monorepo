@@ -1,18 +1,10 @@
 ---
-import dark from "../assets/tulis-dark.svg";
-import light from "../assets/tulis-light.svg";
+import SiteNav from "./SiteNav.astro";
 ---
 
 <header class="hero">
   <div class="left">
-    <div class="nav">
-      <a class="brand" href="#top"><img class="day" src={light.src} alt="" /><img class="night" src={dark.src} alt="" />Tulis</a>
-      <nav class="links" aria-label="Main">
-        <a href="#how">How it works</a>
-        <a href="/academy/">Tulis Academy</a>
-        <a href="https://github.com/tulis-app">GitHub</a>
-      </nav>
-    </div>
+    <SiteNav home="#top" />
     <div class="pitch" id="top">
       <h1>Your docs already have a house style</h1>
       <p>Tulis learns it from the pages your team has published. When you write a new page, it shows what differs, and how your other pages do it.</p>

@@ -1,0 +1,28 @@
+# The posts on the Media page. To add one, copy the four lines of a post to the
+# top of the list. Take "post" and "height" from the code LinkedIn gives under
+# "Embed this post".
+
+- date: 2026-12-30
+  title: Lightning Talks, 2 January 2027
+  post: urn:li:activity:7543883812640964608
+  height: 690
+
+- date: 2026-12-24
+  title: Tulis now leaves style notes on your pull requests
+  post: urn:li:ugcPost:7541802577563381760
+  height: 549
+
+- date: 2026-12-16
+  title: A demo styled like a 2000s YouTube tutorial
+  post: urn:li:ugcPost:7538807311016894466
+  height: 533
+
+- date: 2026-12-08
+  title: How Tulis fixes one sentence
+  post: urn:li:ugcPost:7536027084993982465
+  height: 878
+
+- date: 2026-12-01
+  title: Why I'm building Tulis
+  post: urn:li:ugcPost:7533535522225532929
+  height: 610

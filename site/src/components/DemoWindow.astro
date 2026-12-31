@@ -1,0 +1,552 @@
+---
+// A drawing of VS Code with Tulis, at one of the six steps of a check. It holds
+// every state; `data-step` on it picks the one shown. Nothing in it can be
+// selected, and screen readers skip it: the text beside it tells the story.
+import { changes, flags, lines } from "./demo-data";
+import DemoText from "./DemoText.astro";
+
+interface Props {
+  step: number;
+  /** The window that stays in view and changes as the page scrolls. */
+  live?: boolean;
+}
+
+const { step, live = false } = Astro.props;
+---
+
+<div class="frame" aria-hidden="true">
+  <div class:list={["vs", { live }]} data-step={step}>
+    <div class="top">
+      <i></i><i></i><i></i>
+      <span class="name">reset-an-access-token.md</span>
+      <span class="validate">
+        <svg viewBox="0 0 16 16"><path d="M1.5 4l1.5 1.5L5.5 2.5M1.5 11L3 12.5l2.5-3M8 4h6.5M8 11h6.5" /></svg>
+        <span class="tip">Validate</span>
+      </span>
+    </div>
+    <div class="mid">
+      <div class="panel">
+        <p>Tulis: Flags</p>
+        <p class="page-name">reset-an-access-token.md</p>
+        <p class="before-fixes">8 flags (5 strong, 3 hints)</p>
+        <p class="after-fixes">3 flags (3 strong)</p>
+        <p class="before-fixes"><span class="button">Review all fixes (5)</span></p>
+        <ul>
+          {flags.map(({ name, place, details, stays, chosen }) => (
+            <li class:list={{ fixed: !stays, chosen }}>
+              <p class="head"><strong>{name}</strong><span>{place}</span></p>
+              <div class="details">{details.map((detail) => <p>{detail}</p>)}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="editor">
+        <div class="code">
+          {lines.map((line, index) => (
+            <div class:list={["line", { quiet: line.parts.every((part) => typeof part === "string"), chosen: line.chosen }]}>
+              <span class="no">{index + 1}</span>
+              <span class:list={["text", { heading: line.heading }]}>{line.number && <span class="number">{line.number}</span>}{line.parts.map((part) => typeof part === "string" ? <DemoText text={part} /> : part.fixed === undefined ? <span class={part.level}><DemoText text={part.text} /></span> : <Fragment><span class={`old ${part.level}`}><DemoText text={part.text} /></span><span class="new"><DemoText text={part.fixed} /></span></Fragment>)}</span>
+            </div>
+          ))}
+        </div>
+        <div class="review">
+          <p class="tab"><span>Refactor Preview</span></p>
+          <p class="file"><span class="tick"></span>reset-an-access-token.md <span class="folder">docs/guides</span></p>
+          {changes.map((change) => (
+            <p class="change"><span class="tick"></span><span class="words">{change.map((piece) => "keep" in piece ? piece.keep : "out" in piece ? <del>{piece.out}</del> : <ins>{piece.in}</ins>)}</span></p>
+          ))}
+          <p class="actions"><span class="button">Apply</span><span class="button plain">Discard</span></p>
+        </div>
+      </div>
+    </div>
+    <div class="status">
+      <span class="branch">reset-an-access-token</span>
+      <span class="count before-fixes">Tulis: 8 flags (5 strong, 3 hints)</span>
+      <span class="count after-fixes">Tulis: 3 flags (3 strong)</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .frame {
+    container-type: inline-size;
+  }
+
+  /* The colours of VS Code's usual light and dark themes. */
+  .vs {
+    --editor: light-dark(#ffffff, #1f1f1f);
+    --chrome: light-dark(#f8f8f8, #181818);
+    --edge: light-dark(#e5e5e5, #333333);
+    --words: light-dark(#3b3b3b, #cccccc);
+    --dim: light-dark(#616161, #9d9d9d);
+    --blue: light-dark(#005fb8, #0078d4);
+    --heading: light-dark(#800000, #6cb0e8);
+    --bold: light-dark(#000080, #6cb6ff);
+    --number: light-dark(#0451a5, #7fb2e5);
+    --tint: light-dark(#5b6b8c26, #9fb0d633);
+    --dots: light-dark(#5b6b8c, #9fb0d6);
+    --chosen: light-dark(#e4e6f1, #37373d);
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    background: var(--editor);
+    color: var(--words);
+    font:
+      12.5px/1.4 "Inter Variable",
+      system-ui,
+      sans-serif;
+    text-align: start;
+    box-shadow: 0 12px 40px #00000022;
+  }
+
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .top,
+  .status {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-inline: 12px;
+    background: var(--chrome);
+    white-space: nowrap;
+  }
+
+  .top {
+    height: 34px;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  i {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+
+  i:nth-child(2) {
+    background: #febc2e;
+  }
+
+  i:nth-child(3) {
+    background: #28c840;
+  }
+
+  .name {
+    margin-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .validate {
+    position: relative;
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.5;
+  }
+
+  .tip {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    top: 30px;
+    right: 0;
+    padding: 2px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--chrome);
+    box-shadow: 0 2px 8px #00000033;
+  }
+
+  [data-step="2"] .validate {
+    background: var(--chosen);
+    box-shadow: 0 0 0 2px var(--red);
+  }
+
+  [data-step="2"] .tip {
+    display: block;
+  }
+
+  .mid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  .panel {
+    display: none;
+    flex: none;
+    width: 264px;
+    overflow: clip;
+    border-right: 1px solid var(--edge);
+    background: var(--chrome);
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+
+  :is([data-step="4"], [data-step="5"], [data-step="6"]) .panel {
+    display: block;
+  }
+
+  .panel > p {
+    padding: 3px 12px;
+  }
+
+  .page-name {
+    font-weight: 700;
+  }
+
+  .button {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 3px;
+    background: var(--blue);
+    color: #fff;
+  }
+
+  .button.plain {
+    background: var(--chosen);
+    color: var(--words);
+  }
+
+  li {
+    padding: 4px 12px 4px 9px;
+    border-left: 3px solid transparent;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 8px;
+  }
+
+  .details,
+  .after-fixes,
+  .new {
+    display: none;
+  }
+
+  [data-step="4"] li.chosen {
+    background: var(--chosen);
+    border-left-color: var(--blue);
+  }
+
+  [data-step="4"] li.chosen .details,
+  [data-step="6"] .details {
+    display: block;
+  }
+
+  [data-step="6"] :is(.before-fixes, li.fixed, .old) {
+    display: none;
+  }
+
+  [data-step="6"] .after-fixes {
+    display: block;
+  }
+
+  [data-step="6"] .new {
+    display: inline;
+  }
+
+  .editor {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .code {
+    flex: 1;
+    min-height: 0;
+    overflow: clip;
+    padding-block: 6px;
+    padding-right: 10px;
+    font:
+      11.5px/1.45 "JetBrains Mono Variable",
+      monospace;
+  }
+
+  .line {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .no {
+    color: var(--dim);
+    text-align: right;
+  }
+
+  .text {
+    min-height: 1.45em;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  .heading {
+    color: var(--heading);
+    font-weight: 700;
+  }
+
+  .number {
+    color: var(--number);
+  }
+
+  .text :global(.md-bold) {
+    color: var(--bold);
+  }
+
+  [data-step="4"] .line.chosen .text {
+    box-shadow: 0 0 0 1px var(--dim);
+  }
+
+  :is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"])
+    .strong {
+    background: var(--tint);
+  }
+
+  :is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"]) .hint {
+    text-decoration: underline dotted var(--dots) 2px;
+    text-underline-offset: 3px;
+    text-decoration-skip-ink: none;
+  }
+
+  .review {
+    display: none;
+    flex: none;
+    padding: 0 10px 8px;
+    border-top: 1px solid var(--edge);
+    background: var(--chrome);
+    font-size: 12px;
+  }
+
+  [data-step="5"] .review {
+    display: block;
+  }
+
+  .tab span {
+    display: inline-block;
+    padding-block: 4px 2px;
+    border-bottom: 1px solid var(--blue);
+    margin-bottom: 4px;
+  }
+
+  .file,
+  .change {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    padding-block: 1px;
+  }
+
+  .change {
+    padding-left: 18px;
+  }
+
+  .tick {
+    flex: none;
+    align-self: flex-start;
+    display: grid;
+    place-items: center;
+    width: 13px;
+    height: 13px;
+    margin-top: 2px;
+    border-radius: 3px;
+    background: var(--blue);
+  }
+
+  /* The tick is drawn with two borders, so that it needs no letter. */
+  .tick::after {
+    content: "";
+    width: 4px;
+    height: 7px;
+    margin-top: -2px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+
+  .folder {
+    color: var(--dim);
+    font-size: 11px;
+  }
+
+  .words {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  del {
+    background: light-dark(#ffc9cf, #6b2a30);
+  }
+
+  ins {
+    background: light-dark(#dcebc5, #3c5226);
+    text-decoration: none;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .status {
+    height: 24px;
+    gap: 14px;
+    border-top: 1px solid var(--edge);
+    font-size: 11.5px;
+  }
+
+  .count {
+    display: none;
+    padding: 1px 8px;
+    border-radius: 3px;
+  }
+
+  :is([data-step="3"], [data-step="4"], [data-step="5"]) .count.before-fixes,
+  [data-step="6"] .count.after-fixes {
+    display: inline;
+  }
+
+  :is([data-step="3"], [data-step="6"]) .count {
+    background: var(--chosen);
+    box-shadow: 0 0 0 2px var(--red);
+  }
+
+  /* In a narrow window the panel and the preview each cover the page. */
+  @container (max-width: 559px) {
+    [data-step="4"] .panel {
+      width: 100%;
+      border: 0;
+    }
+
+    [data-step="4"] .editor,
+    [data-step="5"] :is(.panel, .code),
+    [data-step="6"] .panel {
+      display: none;
+    }
+
+    [data-step="5"] .review {
+      flex: 1;
+      border: 0;
+    }
+
+    .words {
+      white-space: normal;
+    }
+
+    /* The status bar has room for the branch only while it has no count. */
+    :is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"])
+      .branch {
+      display: none;
+    }
+
+    .code {
+      font-size: 10.5px;
+    }
+
+    .line {
+      grid-template-columns: 22px minmax(0, 1fr);
+      gap: 8px;
+    }
+  }
+
+  /* The window that follows the scrolling has a set height. */
+  .live {
+    height: min(86vh, 640px);
+  }
+
+  .live .code {
+    container-type: size;
+  }
+
+  .live .panel {
+    animation: from-left 0.35s ease-out;
+  }
+
+  .live .review {
+    animation: from-below 0.35s ease-out;
+  }
+
+  .live .new {
+    animation: changed 2s ease-out;
+  }
+
+  /*
+   * Where the whole page can't fit, the live window shows only the lines that
+   * have a flag, at the two steps that are about all of them.
+   */
+  @container (max-height: 439px) {
+    :is([data-step="3"], [data-step="6"]) .quiet {
+      display: none;
+    }
+  }
+
+  @media (max-width: 699px) and (orientation: portrait) {
+    .live {
+      height: 52vh;
+      height: 52svh;
+      border-inline: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  /* On a short phone the panel closes up, so the chosen flag fits. */
+  @media (max-width: 699px) and (orientation: portrait) and (max-height: 640px) {
+    .live {
+      min-height: 280px;
+    }
+
+    .live .panel > p {
+      padding-block: 1px;
+    }
+
+    .live li {
+      padding-block: 1px;
+    }
+  }
+
+  @keyframes from-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes from-below {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes changed {
+    0%,
+    45% {
+      background: light-dark(#fbdcd6, #5a2a27);
+    }
+  }
+</style>

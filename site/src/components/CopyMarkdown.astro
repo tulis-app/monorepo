@@ -1,0 +1,112 @@
+---
+// A button under an Academy page's title that copies the page as Markdown. It
+// is a real link to that file, so without JavaScript it opens the file, and the
+// build's link check fails if the file isn't there.
+interface Props {
+  href: string;
+}
+
+const { href } = Astro.props;
+---
+
+<a class="copy-markdown" href={href}>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="5" y="4" width="14" height="17" rx="2"></rect>
+    <path d="M9 4V3h6v3H9V4M9 11h6M9 15h6"></path>
+  </svg>
+  <span>Copy markdown for LLMs</span>
+</a>
+<span class="copy-status sr-only" role="status"></span>
+
+<style>
+  .copy-markdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-top: 0.75rem;
+    padding: 0 16px;
+    color: var(--ink);
+    border: 1px solid var(--brown);
+    border-radius: 4px;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .copy-markdown:hover {
+    color: var(--redtext);
+    border-color: var(--redtext);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.8;
+  }
+</style>
+
+<script>
+  const link = document.querySelector<HTMLAnchorElement>("a.copy-markdown");
+  const label = link?.querySelector("span");
+  const status = document.querySelector(".copy-status");
+  if (link && label && status) {
+    const words = label.textContent;
+    let reset: ReturnType<typeof setTimeout> | undefined;
+
+    // The page's own Markdown file, from this website, only on a press.
+    const load = async () => {
+      const response = await fetch(link.href);
+      // A sign-in page of a Wi-Fi network, say, also answers as if all is well.
+      const type = response.headers.get("content-type") ?? "";
+      if (!response.ok || type.includes("html")) {
+        throw new Error("The file couldn't be loaded.");
+      }
+      return response.text();
+    };
+
+    const copy = async () => {
+      const text = load();
+      if (typeof ClipboardItem === "undefined") {
+        await navigator.clipboard.writeText(await text);
+        return;
+      }
+      // Safari only allows copying within the press itself, so the clipboard is
+      // asked at once and given the text when it has arrived.
+      const blob = text.then(
+        (value) => new Blob([value], { type: "text/plain" }),
+      );
+      // A clipboard that refuses may never look at the file, loaded or not.
+      blob.catch(() => undefined);
+      await navigator.clipboard.write([
+        new ClipboardItem({ "text/plain": blob }),
+      ]);
+    };
+
+    link.addEventListener("click", async (event) => {
+      // Ctrl, Cmd or Shift with a click opens the file, as for any link.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      try {
+        await copy();
+      } catch {
+        // Not copied: open the file, so it can be copied by hand.
+        location.assign(link.href);
+        return;
+      }
+      label.textContent = "Copied";
+      status.textContent = "Copied";
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        label.textContent = words;
+        status.textContent = "";
+      }, 2000);
+    });
+  }
+</script>

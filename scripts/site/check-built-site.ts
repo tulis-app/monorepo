@@ -1,6 +1,7 @@
 /**
  * Checks the built website: every link inside the site leads somewhere, and no
- * page loads anything from another site.
+ * page loads anything from another site. The one exception is a LinkedIn post
+ * shown in a frame on the Media page.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +12,8 @@ interface Address {
   value: string;
   /** True when the browser loads it by itself, false for a link to select. */
   loaded: boolean;
+  /** True for the page a frame shows, which `srcdoc` would replace. */
+  frame?: boolean;
 }
 
 interface Page {
@@ -28,6 +31,10 @@ const NOT_LOADED = new Set([
   "prev",
   "sitemap",
 ]);
+
+const POSTS_PAGE = "media/index.html";
+const LINKEDIN_POST =
+  /^https:\/\/www\.linkedin\.com\/embed\/feed\/update\/urn:li:(?:activity|share|ugcPost):\d+\?collapsed=1$/;
 
 const NAMED = new Map([
   ["amp", "&"],
@@ -107,7 +114,11 @@ function tagAddresses(tag: string, attrs: Map<string, string>): Address[] {
     add("href", true);
     add("xlink:href", true);
   }
-  add("src", true);
+  const src = attrs.get("src");
+  if (src !== undefined) {
+    const frame = tag === "iframe" && !attrs.has("srcdoc");
+    addresses.push({ value: src, loaded: true, frame });
+  }
   add("poster", true);
   if (tag === "object") add("data", true);
   for (const name of ["srcset", "imagesrcset"]) {
@@ -178,7 +189,7 @@ export function findProblems(files: ReadonlyMap<string, string>): string[] {
     problems.add("index.html: the website has no front page.");
   }
 
-  const check = (from: string, { value, loaded }: Address): void => {
+  const check = (from: string, { value, loaded, frame }: Address): void => {
     const report = (why: string): void => {
       problems.add(`${from}: "${value}" ${why}.`);
     };
@@ -190,7 +201,10 @@ export function findProblems(files: ReadonlyMap<string, string>): string[] {
     }
     if (url.protocol === "data:") return;
     if (url.origin !== SITE) {
-      if (loaded) report("loads from another site");
+      // The text as written is matched, not the address a browser makes of it.
+      const post =
+        frame === true && from === POSTS_PAGE && LINKEDIN_POST.test(value);
+      if (loaded && !post) report("loads from another site");
       return;
     }
     let path: string;

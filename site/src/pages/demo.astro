@@ -1,0 +1,241 @@
+---
+// One check in VS Code, told in six steps. As the page scrolls, one drawn
+// window stays in view and follows the steps. Without JavaScript, or for people
+// who ask for less motion, each step has a still window of its own instead.
+import DemoWindow from "../components/DemoWindow.astro";
+import SiteNav from "../components/SiteNav.astro";
+import Page from "../layouts/Page.astro";
+
+const description =
+  "Follow one check in VS Code, from a new page to three flags left.";
+const steps = [
+  {
+    title: "A new page",
+    text: "It comes from our practice docs, where 12 pages are already published. Those 12 pages are the house style.",
+  },
+  {
+    title: "Ask Tulis to check it",
+    text: "Select Validate, the checklist icon. Nothing is checked until you ask.",
+  },
+  {
+    title: "Eight flags",
+    text: "Five strong flags are shaded. Three hints are underlined.",
+  },
+  {
+    title: "Each flag shows its proof",
+    text: "The new page puts “Settings” in quotes. All 12 published docs put button and menu names in bold.",
+  },
+  {
+    title: "You choose the fixes",
+    text: "Tulis can fix five of the eight. Tick the ones you want, then select Apply.",
+  },
+  {
+    title: "Three flags left",
+    text: "Two headings and a note are yours to change.",
+  },
+];
+---
+
+<Page title="Demo | Tulis" description={description} path="/demo/">
+  <header class="wrap sub-head">
+    <SiteNav current="/demo/" />
+  </header>
+  <main class="wrap sub">
+    <h1>One page, checked</h1>
+    <p class="lead">Scroll to follow a check in VS Code, from a new page to three flags left.</p>
+    <div class="demo">
+      <div class="stick">
+        <DemoWindow live step={1} />
+      </div>
+      <ol>
+        {steps.map(({ title, text }, index) => (
+          <li class="beat">
+            <div class="say">
+              <h2>{title}</h2>
+              <p>{text}</p>
+              {index === steps.length - 1 && (
+                <p class="next">
+                  <a href="/#install">Install Tulis</a>
+                  <a href="/academy/learn/first-run-in-vs-code/">Try it yourself in the 10-minute lesson</a>
+                </p>
+              )}
+            </div>
+            <div class="still">
+              <DemoWindow step={index + 1} />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </main>
+</Page>
+
+<style>
+  /* First the page without motion: six steps, each with its own window. */
+  .demo {
+    margin-top: clamp(32px, 5vw, 64px);
+  }
+
+  .stick {
+    display: none;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .beat + .beat {
+    margin-top: 56px;
+  }
+
+  h2 {
+    font-size: clamp(1.7rem, 2.4vw, 2.3rem);
+  }
+
+  .say p {
+    margin-top: 12px;
+    color: var(--soft);
+  }
+
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+
+  .next a {
+    color: var(--ink);
+    padding-block: 10px;
+  }
+
+  .next a:hover {
+    color: var(--redtext);
+  }
+
+  .still {
+    max-width: 900px;
+    margin-top: 20px;
+  }
+
+  /*
+   * With a script to follow the scrolling, one live window takes over. A screen
+   * under 360px high, such as a small phone on its side, has no room for it.
+   */
+  @media screen and (scripting: enabled) and (min-height: 360px) and (prefers-reduced-motion: no-preference) {
+    .demo {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+      gap: clamp(20px, 3vw, 56px);
+
+      .stick {
+        display: block;
+        grid-area: 1 / 2;
+        position: sticky;
+        top: max(16px, calc((100vh - min(86vh, 640px)) / 2));
+        align-self: start;
+      }
+
+      ol {
+        grid-area: 1 / 1;
+      }
+
+      .still {
+        display: none;
+      }
+
+      .beat {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 88vh;
+        margin: 0;
+      }
+
+      h2 {
+        color: var(--soft);
+      }
+
+      .say {
+        border-left: 3px solid transparent;
+        padding-left: 14px;
+      }
+    }
+
+    /* The step being shown stands out. */
+    .demo:has(.stick :global([data-step="1"])) .beat:nth-child(1),
+    .demo:has(.stick :global([data-step="2"])) .beat:nth-child(2),
+    .demo:has(.stick :global([data-step="3"])) .beat:nth-child(3),
+    .demo:has(.stick :global([data-step="4"])) .beat:nth-child(4),
+    .demo:has(.stick :global([data-step="5"])) .beat:nth-child(5),
+    .demo:has(.stick :global([data-step="6"])) .beat:nth-child(6) {
+      .say {
+        border-left-color: var(--red);
+      }
+
+      h2 {
+        color: var(--ink);
+      }
+
+      .say p {
+        color: var(--ink);
+      }
+    }
+  }
+
+  /* On upright phones the window sticks to the top, over the text. */
+  @media screen and (scripting: enabled) and (min-height: 360px) and (max-width: 699px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+    .demo {
+      display: block;
+
+      .stick {
+        top: 0;
+        z-index: 2;
+        margin-inline: calc(var(--gut) * -1);
+        padding-bottom: 8px;
+        background: var(--paper);
+      }
+
+      .beat {
+        justify-content: flex-start;
+        min-height: 66vh;
+        padding-top: 24px;
+      }
+    }
+  }
+</style>
+
+<script>
+  // Says which step is showing: the last one whose top has passed a line down
+  // the screen. Everything else is done by the page's styles.
+  const live = document.querySelector<HTMLElement>(".stick .vs");
+  const steps = [...document.querySelectorAll(".beat")];
+  if (live && steps.length > 0) {
+    const phone = matchMedia(
+      "(max-width: 699px) and (orientation: portrait)",
+    );
+    let watcher: IntersectionObserver | undefined;
+    const watch = () => {
+      watcher?.disconnect();
+      const passed = new Set<Element>();
+      // On upright phones the window covers the top half, so the line is lower. The
+      // large top margin counts steps far above as passed, after a jump too.
+      const below = phone.matches ? "-22%" : "-45%";
+      watcher = new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting } of entries) {
+            if (isIntersecting) passed.add(target);
+            else passed.delete(target);
+          }
+          const current = steps.findLastIndex((step) => passed.has(step));
+          live.dataset.step = String(Math.max(current, 0) + 1);
+        },
+        { rootMargin: `1000000px 0px ${below} 0px` },
+      );
+      for (const step of steps) watcher.observe(step);
+    };
+    phone.addEventListener("change", watch);
+    watch();
+  }
+</script>

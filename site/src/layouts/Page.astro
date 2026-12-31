@@ -1,0 +1,74 @@
+---
+// The frame of the website's plain pages: the document head, the theme chosen
+// in Tulis Academy, the footer and Back to top. These are not Starlight pages.
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/newsreader";
+import BackToTop from "../components/BackToTop.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import "../styles/front.css";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The page's own address on the site, with a slash at its end. */
+  path: string;
+}
+
+const { title, description, path } = Astro.props;
+const url = new URL(path, Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:site_name" content="Tulis" />
+    <script is:inline>
+      // The theme chosen in Tulis Academy, before the first paint.
+      try {
+        const theme = localStorage.getItem("starlight-theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // Storage is blocked: the page follows the system.
+      }
+    </script>
+  </head>
+  <body>
+    <slot />
+    <SiteFooter />
+    <BackToTop />
+  </body>
+</html>
+
+<style is:global>
+  /* The header and body of the pages after the front page. */
+  .sub-head {
+    padding-top: 14px;
+  }
+
+  .sub {
+    padding-block: clamp(28px, 4vw, 64px) clamp(56px, 7vw, 96px);
+  }
+
+  .sub h1 {
+    font-size: clamp(2.4rem, 4.6vw, 4.2rem);
+  }
+
+  .sub .lead {
+    margin-top: 18px;
+    max-width: 32em;
+    font-size: 1.15rem;
+    color: var(--soft);
+  }
+</style>

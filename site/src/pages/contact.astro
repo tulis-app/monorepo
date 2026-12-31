@@ -1,0 +1,76 @@
+---
+// How to reach the person who makes Tulis.
+import SiteNav from "../components/SiteNav.astro";
+import Page from "../layouts/Page.astro";
+---
+
+<Page
+  title="Contact | Tulis"
+  description="Write to Khairul Hafis, who makes Tulis."
+  path="/contact/"
+>
+  <header class="wrap sub-head">
+    <SiteNav />
+  </header>
+  <main class="wrap sub contact">
+    <div>
+      <h1>Get in touch</h1>
+      <p class="lead">I'm Khairul Hafis, and I make Tulis. If you have a question, or a flag that looks wrong, write to me.</p>
+      <dl>
+        <div>
+          <dt>Email</dt>
+          <dd><a href="mailto:khairul@tulis-app.com">khairul@tulis-app.com</a></dd>
+        </div>
+        <div>
+          <dt>LinkedIn</dt>
+          <dd><a href="https://www.linkedin.com/in/khairulhafis07/">Khairul Hafis</a></dd>
+        </div>
+      </dl>
+    </div>
+    <img src="/media/khairul-hafis.jpg" width="1200" height="1600" alt="Khairul Hafis sitting on a wet road beside a motorbike, in the rain" />
+  </main>
+</Page>
+
+<style>
+  .contact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(28px, 6vw, 96px);
+    align-items: center;
+  }
+
+  dl {
+    margin-top: 32px;
+    border-top: 1px solid var(--rule);
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 6em minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  dt {
+    color: var(--soft);
+  }
+
+  dd {
+    overflow-wrap: anywhere;
+  }
+
+  img {
+    justify-self: center;
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+  }
+
+  @media (max-width: 699px) {
+    .contact {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
