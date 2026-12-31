@@ -1,0 +1,17 @@
+---
+// Starlight's page title, with the copy button under it on Academy pages.
+import Default from "@astrojs/starlight/components/PageTitle.astro";
+import CopyMarkdown from "./CopyMarkdown.astro";
+
+// The address of the page's Markdown copy, which sits beside the page.
+const { id } = Astro.locals.starlightRoute;
+const copy =
+  id === "academy"
+    ? "/academy/index.md"
+    : id.startsWith("academy/")
+      ? `/${id}.md`
+      : undefined;
+---
+
+<Default><slot /></Default>
+{copy !== undefined && <CopyMarkdown href={copy} />}

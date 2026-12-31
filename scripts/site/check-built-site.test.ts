@@ -97,6 +97,38 @@ describe("findProblems", () => {
   });
 });
 
+describe("LinkedIn posts", () => {
+  const post =
+    "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7541802577563381760?collapsed=1";
+  const frame = (src: string): string => `<iframe src="${src}"></iframe>`;
+  const problemsOn = (page: string, body: string): string[] =>
+    findProblems(new Map([...site(""), [page, body]]));
+
+  it("accepts a post in a frame on the Media page", () => {
+    expect(problemsOn("media/index.html", frame(post))).toEqual([]);
+  });
+
+  it("reports the same frame on another page", () => {
+    expect(problemsOn("media/a/index.html", frame(post))).toEqual([
+      `media/a/index.html: "${post}" loads from another site.`,
+    ]);
+  });
+
+  it.each([
+    ["a lookalike host", frame(post.replace(".com/", ".com.example.com/"))],
+    ["an address without https", frame(post.replace("https:", "http:"))],
+    ["another LinkedIn path", frame(post.replace("embed/", ""))],
+    ["text after the address", frame(`${post}&x=1`)],
+    ["text before the address", frame(` ${post}`)],
+    ["a frame with its own page in it", frame(`${post}" srcdoc="<p>`)],
+    ["the address as a script", `<script src="${post}"></script>`],
+  ])("reports %s on the Media page", (_, body) => {
+    expect(problemsOn("media/index.html", body)).toEqual([
+      expect.stringMatching(/loads from another site\.$/),
+    ]);
+  });
+});
+
 describe("checkBuiltSite", () => {
   it("fails an empty build", () => {
     expect(checkBuiltSite(tempFolder())).toEqual([

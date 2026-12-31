@@ -1,59 +1,27 @@
 ---
 // The front page. It is a plain page, not a Starlight one.
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
-import "@fontsource-variable/newsreader";
-import BackToTop from "../components/BackToTop.astro";
 import Facts from "../components/Facts.astro";
+import GlideLinks from "../components/GlideLinks.astro";
 import Hero from "../components/Hero.astro";
 import Install from "../components/Install.astro";
 import Maker from "../components/Maker.astro";
 import PracticePage from "../components/PracticePage.astro";
 import ReportSample from "../components/ReportSample.astro";
-import SiteFooter from "../components/SiteFooter.astro";
-import "../styles/front.css";
+import Page from "../layouts/Page.astro";
 
 const title = "Tulis";
 const description =
   "Tulis checks new docs against the house style in the docs you've already published.";
-const url = new URL("/", Astro.site).href;
 ---
 
-<!doctype html>
-<html lang="en-GB">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={url} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={url} />
-    <meta property="og:site_name" content={title} />
-    <script is:inline>
-      // The theme chosen in Tulis Academy, before the first paint.
-      try {
-        const theme = localStorage.getItem("starlight-theme");
-        if (theme === "light" || theme === "dark") {
-          document.documentElement.dataset.theme = theme;
-        }
-      } catch {
-        // Storage is blocked: the page follows the system.
-      }
-    </script>
-  </head>
-  <body>
-    <Hero />
-    <main>
-      <Maker />
-      <PracticePage />
-      <ReportSample />
-      <Facts />
-      <Install />
-    </main>
-    <SiteFooter />
-    <BackToTop />
-  </body>
-</html>
+<Page title={title} description={description} path="/">
+  <GlideLinks />
+  <Hero />
+  <main>
+    <Maker />
+    <PracticePage />
+    <ReportSample />
+    <Facts />
+    <Install />
+  </main>
+</Page>

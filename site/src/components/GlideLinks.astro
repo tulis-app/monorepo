@@ -1,0 +1,13 @@
+---
+// Lets links within a page glide, on the front page and in Tulis Academy (the
+// style is in motion.css). Only once the reader has pressed something: a page
+// opened at a #part must be there at once.
+---
+
+<script>
+  const glide = () => {
+    document.documentElement.dataset.glide = "";
+  };
+  addEventListener("pointerdown", glide, { once: true });
+  addEventListener("keydown", glide, { once: true });
+</script>

@@ -1,0 +1,57 @@
+---
+// The logo and the main links at the top of the website's plain pages.
+import dark from "../assets/tulis-dark.svg";
+import light from "../assets/tulis-light.svg";
+
+interface Props {
+  /** Where the logo leads. The front page points it at its own top. */
+  home?: string;
+  /** The address of the page being shown, if it is one of the links. */
+  current?: string;
+}
+
+const { home = "/", current } = Astro.props;
+const links = [
+  { text: "How it works", href: "/#how" },
+  { text: "Demo", href: "/demo/" },
+  { text: "Media", href: "/media/" },
+  { text: "Tulis Academy", href: "/academy/" },
+];
+---
+
+<div class="nav">
+  <a class="brand" href={home}><img class="day" src={light.src} alt="" /><img class="night" src={dark.src} alt="" />Tulis</a>
+  <nav class="links" aria-label="Main">
+    {links.map(({ text, href }) => (
+      <a href={href} aria-current={href === current ? "page" : undefined}>{text}</a>
+    ))}
+  </nav>
+</div>
+
+<style>
+  .links a[aria-current="page"] {
+    text-decoration: underline;
+  }
+
+  /* On phones the links sit closer, so that they stay on one line. */
+  @media (max-width: 699px) {
+    .links {
+      column-gap: 14px;
+    }
+  }
+
+  /*
+   * Here the front page's text column is at its narrowest. Smaller links stay on
+   * one line, and the line height keeps the header as tall as before.
+   */
+  @media (min-width: 700px) and (max-width: 819px) {
+    .links {
+      column-gap: 14px;
+    }
+
+    .links a {
+      font-size: 0.85rem;
+      line-height: 1.52rem;
+    }
+  }
+</style>

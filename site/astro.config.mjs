@@ -41,6 +41,7 @@ export default defineConfig({
       ],
       components: {
         PageFrame: "./src/components/PageFrame.astro",
+        PageTitle: "./src/components/PageTitle.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
       },
       routeMiddleware: "./src/components/route-data.ts",

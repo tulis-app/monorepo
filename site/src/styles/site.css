@@ -3,6 +3,7 @@
  * Starlight, with the fills only Tulis Academy needs.
  */
 @import "./tokens.css";
+@import "./motion.css";
 
 :root {
   --sl-font: "Inter Variable";

@@ -1,0 +1,11 @@
+---
+// A run of Markdown as the editor colours it: **bold** text stands out. It is
+// written on one line, as spaces in the editor's text are kept.
+interface Props {
+  text: string;
+}
+
+const pieces = Astro.props.text.split(/(\*\*[^*]*\*\*)/);
+---
+
+{pieces.map((piece) => (piece.startsWith("**") && piece.endsWith("**") ? <b class="md-bold">{piece}</b> : piece))}

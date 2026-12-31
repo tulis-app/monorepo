@@ -4,6 +4,7 @@ const repo = "https://github.com/tulis-app/monorepo";
 const links = [
   { text: "Tulis", href: "/" },
   { text: "Tulis Academy", href: "/academy/" },
+  { text: "Contact", href: "/contact/" },
   { text: "GitHub", href: "https://github.com/tulis-app" },
   { text: "Privacy", href: `${repo}/blob/main/PRIVACY.md` },
   { text: "Licence", href: `${repo}/blob/main/LICENSE` },
@@ -92,7 +93,7 @@ const quill = `                                  tul
     padding-block: 10px;
   }
 
-  /* On phones the five links fit on one line. */
+  /* On phones the links sit closer and wrap onto a second line. */
   @media (max-width: 699px) {
     nav {
       column-gap: 12px;
